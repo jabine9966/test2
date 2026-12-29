@@ -1,0 +1,18 @@
+{
+  "name": "逐笔雷达 · SOL 永续实时成交仪表盘",
+  "short_name": "逐笔雷达",
+  "description": "基于 Binance U本位永续合约公共行情的 SOL 逐笔成交与技术分析仪表盘，在本机计算。",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070a0f",
+  "theme_color": "#070a0f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a0f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="逐笔雷达">
+  <meta name="description" content="基于 Binance U本位永续合约公共实时行情接口的 SOL 永续逐笔成交与技术分析仪表盘。">
+  <title>逐笔雷达 · SOL 永续实时成交仪表盘</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0b90b'/%3E%3Cpath d='M6 17h5l3-8 4 14 3-6h5' fill='none' stroke='%23070a0f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=20261229p1">
+</head>
+<body data-conn="connecting">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M5 17h5l3.2-8.5L17.5 24l3.2-7H27" stroke="#141004" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">逐笔雷达<span>TAPE</span></div>
+        <div class="brand-sub">Binance 永续合约 · 实时成交</div>
+      </div>
+    </div>
+
+    <div class="top-meta">
+      <div class="conn" id="connPill" data-state="connecting" role="status" aria-live="polite">
+        <span class="conn-dot"></span><span id="connText">正在连接</span>
+      </div>
+      <div class="clock" aria-label="北京时间">
+        <span class="clock-label">北京时间</span><strong id="clock">--:--:--</strong>
+      </div>
+      <button class="feed-toggle" id="feedToggle" type="button" data-state="running" aria-pressed="false" title="暂停数据更新">
+        <span class="feed-toggle-icon" aria-hidden="true"></span><span id="feedToggleText">暂停</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <nav class="tabs" role="tablist" aria-label="页面栏目">
+      <a class="tab-item is-active" href="#/decision" role="tab" data-tab="decision" aria-selected="true" aria-controls="panel-decision">
+        <span class="tab-no">01</span>
+        <span class="tab-label"><strong>决策中心</strong><small>DECISION</small></span>
+      </a>
+      <a class="tab-item" href="#/market" role="tab" data-tab="market" aria-selected="false" aria-controls="panel-market" tabindex="-1">
+        <span class="tab-no">02</span>
+        <span class="tab-label"><strong>市场数据</strong><small>MARKET</small></span>
+      </a>
+      <a class="tab-item" href="#/whales" role="tab" data-tab="whales" aria-selected="false" aria-controls="panel-whales" tabindex="-1">
+        <span class="tab-no">03</span>
+        <span class="tab-label"><strong>巨鲸与聪明钱</strong><small>WHALES</small></span>
+      </a>
+      <a class="tab-item" href="#/technical" role="tab" data-tab="technical" aria-selected="false" aria-controls="panel-technical" tabindex="-1">
+        <span class="tab-no">04</span>
+        <span class="tab-label"><strong>技术分析</strong><small>TECHNICALS</small></span>
+      </a>
+    </nav>
+
+    <div class="tab-panels">
+      <!-- ============ 01 决策中心 ============ -->
+      <section class="tab-panel" id="panel-decision" role="tabpanel" aria-label="决策中心">
+        <div class="shell">
+          <section class="hero" aria-label="行情概览">
+            <article class="panel price-panel">
+              <div class="price-id">
+                <div class="pair">
+                  <span class="coin" id="coinBadge" data-theme="sol">◎</span>
+                  <div>
+                    <div class="pair-name"><h1 id="pairTitle">SOL<span class="slash">/</span>USDT</h1><span class="tag">永续</span></div>
+                    <p class="pair-sub">Binance U本位永续 · <span id="pairCode">SOLUSDT</span></p>
+                  </div>
+                </div>
+                <div class="price-main">
+                  <div class="price-line neutral" id="priceLine">
+                    <span class="price-cur">$</span><span id="lastPrice">—</span><span class="price-arrow" aria-hidden="true"></span>
+                  </div>
+                  <div class="change-row">
+                    <span class="change-pill neutral" id="changePill">—</span>
+                    <span class="change-abs" id="changeAbs">等待数据</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="price-viz">
+                <div class="spark-wrap">
+                  <div class="spark-head"><span>24h 走势</span><span>15 分钟 K 线</span></div>
+                  <div class="spark-canvas-wrap">
+                    <canvas id="sparkline" role="img" aria-label="最近 24 小时价格走势"></canvas>
+                    <div class="spark-empty" id="sparkEmpty">等待走势数据…</div>
+                  </div>
+                </div>
+                <div class="range-block">
+                  <div class="range-head"><span>24h 价格区间</span><span id="rangePosText">—</span></div>
+                  <div class="range-track" aria-hidden="true"><div class="range-fill" id="rangeFill"></div><div class="range-dot" id="rangeDot"></div></div>
+                  <div class="range-labels"><span>最低 <b id="lowPrice">—</b></span><span>最高 <b id="highPrice">—</b></span></div>
+                </div>
+              </div>
+
+            </article>
+          </section>
+
+          <section class="content">
+            <article class="panel signals-panel" id="sigPanel" aria-label="交易信号">
+              <div class="panel-head sig-head">
+                <div>
+                  <span class="kicker">SIGNAL ENGINE · 15M</span>
+                  <h2>交易信号</h2>
+                  <p>15 分钟指标或资金异动触发后，扫描技术面、资金、多空、持仓、关键价位与巨鲸数据并打分；保留最近 10 条记录</p>
+                </div>
+                <div class="sig-head-right">
+                  <span class="chip-soft sig-status" id="sigStatus" data-state="idle">等待数据</span>
+                  <button class="sig-clear" id="sigClear" type="button" title="清空本机保存的信号记录">清空记录</button>
+                </div>
+              </div>
+              <ol class="sig-list" id="sigList" aria-live="polite">
+                <li class="sig-empty">等待 K 线与行情数据…</li>
+              </ol>
+              <p class="sig-sources" id="sigSources">当前数据：等待连接…</p>
+              <p class="sig-foot">判断依据：六组数据按权重打分（技术指标 30 · 资金与成交 22 · 多空与情绪 16 · 持仓量 12 · 关键价位 8 · 巨鲸与聪明钱 12），合成 -100 到 +100 的评分；指标类触发只在 15 分钟 K 线收盘后判断，其他数据更新时也会复核。未接入的数据不参与打分，权重分给其他组。记录保存在本机浏览器，仅作参考，不构成投资建议。</p>
+            </article>
+            <aside class="side">
+              <div class="footnote">
+                <p>数据来源：本站后端，采集自 Binance 网页端 U本位永续合约行情接口。主价格每 5 秒推送，24h 走势取 15 分钟 K 线。</p>
+                <p>交易信号由页面已有数据按固定规则打分得出，每条记录附支持项与反向项；信号状态会随行情和数据更新（生效中 / 已失效 / 已过期），仅作参考，不构成投资建议。</p>
+                <p>仅作行情展示，不构成投资建议。</p>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ 02 市场数据 ============ -->
+      <section class="tab-panel" id="panel-market" role="tabpanel" aria-label="市场数据" hidden>
+        <div class="shell">
+          <section class="flow-grid" aria-label="主动买卖力量">
+            <article class="panel flow-panel">
+              <div class="panel-head">
+                <div><h2>主动买卖力量</h2><p>最近 15 分钟 · 共 <span id="flowWindowCount">0</span> 笔成交 · 按成交额统计</p></div>
+                <span class="chip-soft">15 分钟窗口</span>
+              </div>
+              <div class="flow-bar-block">
+                <div class="flow-bar-head">
+                  <span class="fbar-side is-buy"><span class="legend-dot"></span><span>主动买入</span><strong id="buyShareBig">—</strong></span>
+                  <span class="fbar-net"><span>净主动买入</span><strong id="netFlow">—</strong></span>
+                  <span class="fbar-side is-sell"><strong id="sellShareBig">—</strong><span>主动卖出</span><span class="legend-dot"></span></span>
+                </div>
+                <div class="share-bar" role="img" aria-label="主动买入与主动卖出的成交额占比">
+                  <div class="share-seg share-buy" id="shareBuy"></div>
+                  <div class="share-seg share-sell" id="shareSell"></div>
+                </div>
+              </div>
+              <div class="flow-legend">
+                <div class="legend-row is-buy">
+                  <span class="legend-dot"></span>
+                  <div class="legend-name"><strong>主动买入</strong><span id="buyMeta">— 笔</span></div>
+                  <div class="legend-val"><strong id="buyQuote">—</strong><span>成交额</span></div>
+                </div>
+                <div class="legend-row is-sell">
+                  <span class="legend-dot"></span>
+                  <div class="legend-name"><strong>主动卖出</strong><span id="sellMeta">— 笔</span></div>
+                  <div class="legend-val"><strong id="sellQuote">—</strong><span>成交额</span></div>
+                </div>
+                <div class="legend-row is-big">
+                  <span class="legend-dot"></span>
+                  <div class="legend-name"><strong>大额订单</strong><span id="bigOrderMeta">— 笔 · 单笔 ≥ $5 万</span></div>
+                  <div class="legend-val"><strong id="bigOrderShare">—</strong><span>占成交额</span></div>
+                </div>
+              </div>
+              <div class="big-block" data-big-panel="binance" aria-label="大单统计">
+                <div class="big-head">
+                  <strong>大单统计</strong>
+                  <span class="big-meta">单笔 ≥ $5 万</span>
+                </div>
+                <div class="big-spark">
+                  <div class="big-spark-head"><span>大单成交额走势</span><span>最近 2 小时 · 5 分钟一格</span></div>
+                  <div class="big-spark-wrap">
+                    <canvas id="bigSpark" role="img" aria-label="最近 2 小时大单成交额走势"></canvas>
+                    <div class="big-spark-empty" id="bigSparkEmpty">等待大单数据…</div>
+                  </div>
+                </div>
+                <table class="big-table">
+                  <thead>
+                    <tr><th scope="col">周期</th><th scope="col">笔数</th><th scope="col">合计</th><th scope="col">主动买</th><th scope="col">主动卖</th><th scope="col">买占比</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr data-big-win="5m"><th scope="row">5 分钟</th><td data-big-field="count">—</td><td data-big-field="total">—</td><td data-big-field="buy" class="is-buy">—</td><td data-big-field="sell" class="is-sell">—</td><td data-big-field="share">—</td></tr>
+                    <tr data-big-win="15m"><th scope="row">15 分钟</th><td data-big-field="count">—</td><td data-big-field="total">—</td><td data-big-field="buy" class="is-buy">—</td><td data-big-field="sell" class="is-sell">—</td><td data-big-field="share">—</td></tr>
+                    <tr data-big-win="2h"><th scope="row">2 小时</th><td data-big-field="count">—</td><td data-big-field="total">—</td><td data-big-field="buy" class="is-buy">—</td><td data-big-field="sell" class="is-sell">—</td><td data-big-field="share">—</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <section class="ls-section" aria-label="多空数据统计">
+            <article class="panel ls-panel" data-ls-panel>
+              <div class="panel-head">
+                <div><h2>多空数据统计</h2><p>市场与大户对比 · 每 5 分钟更新</p></div>
+                <span class="chip-soft" id="lsUpdated">等待数据</span>
+              </div>
+
+              <div class="ls-groups">
+                <div class="ls-group">
+                  <div class="ls-group-head"><strong>市场</strong><span>全部账户</span></div>
+                  <div class="ls-item" data-ls-item="marketAccount">
+                    <div class="ls-item-top">
+                      <span class="ls-label">账户多空比</span>
+                      <strong class="ls-val" data-ls-field="val">—</strong>
+                      <span class="ls-chg" data-ls-field="chg">—</span>
+                    </div>
+                    <div class="ls-bar" role="img" aria-label="多头账户与空头账户占比">
+                      <div class="ls-bar-long" data-ls-field="barLong"></div>
+                      <div class="ls-bar-short" data-ls-field="barShort"></div>
+                    </div>
+                    <div class="ls-item-foot"><span>多头账户 <b data-ls-field="footA">—</b></span><span>空头账户 <b data-ls-field="footB">—</b></span></div>
+                  </div>
+                  <div class="ls-item" data-ls-item="marketTaker">
+                    <div class="ls-item-top">
+                      <span class="ls-label">主动买量占比</span>
+                      <strong class="ls-val" data-ls-field="val">—</strong>
+                      <span class="ls-chg" data-ls-field="chg">—</span>
+                    </div>
+                    <div class="ls-bar" role="img" aria-label="主动买入量与主动卖出量占比">
+                      <div class="ls-bar-long" data-ls-field="barLong"></div>
+                      <div class="ls-bar-short" data-ls-field="barShort"></div>
+                    </div>
+                    <div class="ls-item-foot"><span>买/卖量比 <b data-ls-field="footA">—</b></span><span>主动卖 <b data-ls-field="footB">—</b></span></div>
+                  </div>
+                </div>
+                <div class="ls-group">
+                  <div class="ls-group-head"><strong>大户</strong><span>前 20% 账户</span></div>
+                  <div class="ls-item" data-ls-item="topPos">
+                    <div class="ls-item-top">
+                      <span class="ls-label">持仓多空比</span>
+                      <strong class="ls-val" data-ls-field="val">—</strong>
+                      <span class="ls-chg" data-ls-field="chg">—</span>
+                    </div>
+                    <div class="ls-bar" role="img" aria-label="大户多头持仓与空头持仓占比">
+                      <div class="ls-bar-long" data-ls-field="barLong"></div>
+                      <div class="ls-bar-short" data-ls-field="barShort"></div>
+                    </div>
+                    <div class="ls-item-foot"><span>多头持仓 <b data-ls-field="footA">—</b></span><span>空头持仓 <b data-ls-field="footB">—</b></span></div>
+                  </div>
+                  <div class="ls-item" data-ls-item="topAcc">
+                    <div class="ls-item-top">
+                      <span class="ls-label">账户多空比</span>
+                      <strong class="ls-val" data-ls-field="val">—</strong>
+                      <span class="ls-chg" data-ls-field="chg">—</span>
+                    </div>
+                    <div class="ls-bar" role="img" aria-label="大户多头账户与空头账户占比">
+                      <div class="ls-bar-long" data-ls-field="barLong"></div>
+                      <div class="ls-bar-short" data-ls-field="barShort"></div>
+                    </div>
+                    <div class="ls-item-foot"><span>多头账户 <b data-ls-field="footA">—</b></span><span>空头账户 <b data-ls-field="footB">—</b></span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ls-spark">
+                <div class="ls-spark-head">
+                  <span class="ls-legend">
+                    <span class="ls-leg is-top"><i></i>大户持仓多空比</span>
+                    <span class="ls-leg is-market"><i></i>市场账户多空比</span>
+                  </span>
+                  <span class="ls-span">最近 2 小时 · 5 分钟一格</span>
+                </div>
+                <div class="ls-spark-wrap">
+                  <canvas id="lsSpark" role="img" aria-label="最近 2 小时大户持仓与市场账户多空比走势"></canvas>
+                  <div class="ls-spark-empty" id="lsSparkEmpty">等待多空数据…</div>
+                </div>
+              </div>
+
+              <div class="ls-signal">
+                <div class="ls-signal-row"><span class="ls-signal-key">大户 vs 散户</span><strong id="lsDiverge">—</strong></div>
+                <div class="ls-signal-row"><span class="ls-signal-key">人群拥挤度</span><strong id="lsCrowd">—</strong></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="oi-section" aria-label="持仓量">
+            <article class="panel oi-panel" data-oi-panel>
+              <div class="panel-head">
+                <div><h2>持仓量</h2><p>未平仓合约总量 · 每 5 分钟更新</p></div>
+                <span class="chip-soft" id="oiUpdated">等待数据</span>
+              </div>
+
+              <div class="oi-main">
+                <div class="oi-item">
+                  <div class="oi-item-top">
+                    <span class="oi-label">持仓量（美元）</span>
+                    <strong class="oi-val" id="oiValue">—</strong>
+                    <span class="oi-chg" id="oiChg1h">—</span>
+                  </div>
+                  <div class="oi-item-foot">
+                    <span>币数 <b id="oiCoins">—</b></span>
+                    <span>近 2 小时 <b id="oiChg2h">—</b></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="oi-spark">
+                <div class="oi-spark-head">
+                  <span class="oi-legend"><i></i>持仓量（亿美元）</span>
+                  <span class="ls-span">最近 2 小时 · 5 分钟一格</span>
+                </div>
+                <div class="oi-spark-wrap">
+                  <canvas id="oiSpark" role="img" aria-label="最近 2 小时持仓量走势"></canvas>
+                  <div class="oi-spark-empty" id="oiSparkEmpty">等待持仓量数据…</div>
+                </div>
+              </div>
+
+              <div class="ls-signal">
+                <div class="ls-signal-row"><span class="ls-signal-key">价格 vs 持仓</span><strong id="oiSignal">—</strong></div>
+                <div class="ls-signal-row"><span class="ls-signal-key">近 1 小时涨跌</span><strong id="oiTrend">—</strong></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="content">
+            <aside class="side">
+              <div class="footnote">
+                <p>数据来源：本站后端，采集自 Binance 网页端 U本位永续合约行情接口。逐笔成交每 10 秒增量更新，统计在服务端完成。</p>
+                <p>大单指单笔成交额 ≥ 5 万美元的成交，统计最近 5 分钟、15 分钟和 2 小时；Binance 按聚合成交统计。大单成交额走势按 5 分钟分桶，显示最近 2 小时共 24 格。</p>
+                <p>大额订单占比 = 最近 15 分钟大单成交额 ÷ 同期全部成交额。</p>
+                <p>多空数据来自 Binance 网页端多空比接口，每 5 分钟更新：市场为全部账户，大户指保证金余额前 20% 的账户；账户多空比按账户数统计，持仓多空比按持仓量统计，主动买卖比按成交量统计。</p>
+                <p>大户持仓多空比与市场账户多空比的口径不同，两者之差只作方向参考；两个比值都 ≥ 3 视为多头拥挤，都 ≤ 0.5 视为空头拥挤。</p>
+                <p>持仓量来自 Binance 网页端未平仓合约统计接口，每 5 分钟更新，数值为全部未平仓合约的美元价值，币数为对应的 SOL 数量。价格 vs 持仓用最近 1 小时的价格涨跌和持仓量涨跌判断：两者都涨（各 ≥ 0.3%）为新多进场，价涨仓减为空头回补，价跌仓增为新空进场，价跌仓减为多头离场，任一项变化不足 0.3% 视为变化不明显；价格取 15 分钟 K 线收盘价，仅作参考。</p>
+                <p>绿色为主动买入，红色为主动卖出；仅作行情展示，不构成投资建议。</p>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ 03 巨鲸与聪明钱 ============ -->
+      <section class="tab-panel" id="panel-whales" role="tabpanel" aria-label="巨鲸与聪明钱" hidden>
+        <div class="shell">
+          <article class="panel wh-connect">
+            <div class="panel-head">
+              <div><span class="kicker">SMART MONEY · TRADERSPY API</span><h2>数据接入</h2><p>通过 TraderSpy 接口读取巨鲸与聪明钱数据 · 密钥只保存在本机浏览器</p></div>
+              <span class="chip-soft" id="whConnBadge">未连接</span>
+            </div>
+
+            <div class="wh-setup" id="whSetup">
+              <label class="wh-field">
+                <span>TraderSpy 接口密钥</span>
+                <input id="whKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="tspy_…（在 traderspy.app/api 里复制）">
+              </label>
+              <div class="wh-setup-actions">
+                <button class="wh-btn is-primary" id="whSaveKey" type="button">保存并连接</button>
+                <a class="wh-link" href="https://traderspy.app/api" target="_blank" rel="noopener noreferrer">打开 traderspy.app/api ↗</a>
+              </div>
+            </div>
+
+            <div class="wh-controls">
+              <div class="wh-ctrl"><span>今日剩余</span><b id="whRemaining">—</b><span>/</span><b id="whLimit">300</b><span>次</span></div>
+              <div class="wh-ctrl"><span>每次刷新</span><b>3 次</b></div>
+              <label class="wh-ctrl"><span>自动刷新</span>
+                <select id="whAutoSel" aria-label="自动刷新间隔">
+                  <option value="0">关闭</option>
+                  <option value="30">每 30 分钟</option>
+                  <option value="60" selected>每 1 小时</option>
+                  <option value="120">每 2 小时</option>
+                </select>
+              </label>
+              <div class="wh-ctrl"><span>上次更新</span><b id="whUpdated">—</b></div>
+              <div class="wh-ctrl wh-ctrl-actions">
+                <button class="wh-btn is-primary" id="whRefresh" type="button">立即刷新</button>
+                <button class="wh-btn" id="whForgetKey" type="button">清除密钥</button>
+              </div>
+            </div>
+            <p class="wh-msg" id="whMsg" role="status" aria-live="polite"></p>
+          </article>
+
+          <div class="wh-grid">
+            <article class="panel wh-overview">
+              <div class="panel-head">
+                <div><h2>聪明钱总览</h2><p>全部被跟踪账户 · 最近 24 小时</p></div>
+                <span class="chip-soft">24 小时</span>
+              </div>
+              <div class="wh-stats">
+                <div><span>全部持仓</span><b id="whTotalPos">—</b></div>
+                <div><span>当前持仓</span><b id="whOpenPos">—</b></div>
+                <div><span>24h 已平仓</span><b id="whClosed">—</b></div>
+                <div><span>已实现盈亏</span><b id="whPnl">—</b></div>
+                <div><span>平均 ROI</span><b id="whAvgRoi">—</b></div>
+                <div><span>胜率</span><b id="whWinRate">—</b></div>
+              </div>
+              <div class="wh-exchanges" id="whExchanges"><span class="wh-hint">尚无数据。填入密钥后点击「立即刷新」。</span></div>
+            </article>
+
+            <article class="panel wh-elite">
+              <div class="panel-head">
+                <div><h2>精英交易员榜</h2><p>跨交易所 SmartScore 前 10</p></div>
+                <span class="chip-soft" id="whEliteChip">等待数据</span>
+              </div>
+              <div class="table-scroll">
+                <table class="wh-table">
+                  <thead>
+                    <tr><th scope="col">#</th><th scope="col">交易员</th><th scope="col">交易所</th><th scope="col">评分</th><th scope="col">ROI</th><th scope="col">盈亏</th><th scope="col">胜率</th></tr>
+                  </thead>
+                  <tbody id="whEliteBody"><tr><td class="empty-cell" colspan="7">尚无数据。填入密钥后点击「立即刷新」。</td></tr></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="panel wh-positions">
+              <div class="panel-head">
+                <div><h2>SOL 巨鲸持仓</h2><p>被跟踪账户当前持有的 SOL 永续仓位 · 按名义规模排序</p></div>
+                <span class="chip-soft" id="whPosChip">等待数据</span>
+              </div>
+              <div class="table-scroll">
+                <table class="wh-table">
+                  <thead>
+                    <tr><th scope="col">交易员</th><th scope="col">交易所</th><th scope="col">方向</th><th scope="col">名义规模</th><th scope="col">开仓价</th><th scope="col">标记价</th><th scope="col">杠杆</th><th scope="col">未实现盈亏</th><th scope="col">ROI</th><th scope="col">开仓时间</th></tr>
+                  </thead>
+                  <tbody id="whPosBody"><tr><td class="empty-cell" colspan="10">尚无数据。填入密钥后点击「立即刷新」。</td></tr></tbody>
+                </table>
+              </div>
+              <p class="panel-footnote" id="whPosFoot">名义规模 = 仓位币数 × 标记价，为估算值；接口一次最多返回 50 条，页面按名义规模排序后显示前 25 条，多头/空头合计只统计这 25 条。</p>
+            </article>
+          </div>
+
+          <section class="content">
+            <aside class="side">
+              <div class="footnote">
+                <p>巨鲸与聪明钱数据来自 TraderSpy 的接口：/v1/smart-money/stats（汇总）、/v1/smart-money/traders/elite（精英榜）、/v1/smart-money/positions（SOL 持仓），覆盖 Binance、Hyperliquid、Bybit、OKX 的被跟踪大户，与 TraderSpy MCP 返回的是同一份数据。</p>
+                <p>免费版接口每天 300 次调用、每分钟最多 10 次（以接口返回的 X-RateLimit 数字为准）。本页每次刷新固定用 3 次，默认每 1 小时自动刷新一次，一天约 72 次；今日剩余少于每日额度的 20% 时自动刷新暂停，仍可手动刷新；剩余不足 3 次时不再发起请求。额度按 UTC 0 点重置，即北京时间早上 8 点。</p>
+                <p>免费版的大户持仓数据比付费版延迟约 15 分钟，所以刷新间隔不会短于 30 分钟。某个大户的持仓可能只是对冲的一部分，历史收益和胜率只描述过去，不代表未来。</p>
+                <p>未平仓持仓的 ROI 由页面按「未实现盈亏 ÷ 保证金」估算，不是接口返回的字段。个人密钥只保存在本机浏览器，只发给 api.traderspy.app；不再使用时可在本页清除密钥，或到 traderspy.app 重新生成密钥。</p>
+                <p>仅作行情展示，不构成投资建议。</p>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ 04 技术分析 ============ -->
+      <section class="tab-panel" id="panel-technical" role="tabpanel" aria-label="技术分析" hidden>
+        <div class="shell">
+          <div class="tech-grid">
+            <aside class="panel indicator-panel">
+              <div class="panel-head">
+                <div><span class="kicker" id="indKicker">SNAPSHOT · 15M</span><h2>指标快照</h2></div>
+                <span class="chip-soft tech-badge" id="indBadge">等待数据</span>
+              </div>
+
+              <div class="tech-controls">
+                <div class="seg-control" id="techTf" role="group" aria-label="指标周期">
+                  <button class="seg-btn" type="button" data-tech-tf="5m" aria-pressed="false">5m</button>
+                  <button class="seg-btn is-active" type="button" data-tech-tf="15m" aria-pressed="true">15m</button>
+                  <button class="seg-btn" type="button" data-tech-tf="30m" aria-pressed="false">30m</button>
+                  <button class="seg-btn" type="button" data-tech-tf="1h" aria-pressed="false">1h</button>
+                  <button class="seg-btn" type="button" data-tech-tf="4h" aria-pressed="false">4h</button>
+                </div>
+              </div>
+
+              <div class="ind-block">
+                <div class="ind-block-head"><span>趋势</span><small>用于 4–8h 方向与强度</small></div>
+                <div class="ind-row"><span>EMA 9</span><b class="mono" id="indEma9">—</b></div>
+                <div class="ind-row"><span>EMA 21</span><b class="mono" id="indEma21">—</b></div>
+                <div class="ind-row"><span>EMA 50</span><b class="mono" id="indEma50">—</b></div>
+                <div class="ind-row"><span>EMA 200</span><b class="mono" id="indEma200">—</b></div>
+                <div class="ind-row"><span>ADX 14</span><b class="mono" id="indAdx">—</b><small id="indAdxNote"></small></div>
+                <div class="ind-row"><span>均线位置</span><b class="mono" id="indEmaPos">—</b></div>
+              </div>
+
+              <div class="ind-block">
+                <div class="ind-block-head"><span>动量</span><small>只用于确认，不单独决定方向</small></div>
+                <div class="ind-row"><span>RSI 14</span><b class="mono" id="indRsi">—</b><small id="indRsiNote"></small></div>
+                <div class="ind-row"><span>MACD 线</span><b class="mono" id="indMacdLine">—</b></div>
+                <div class="ind-row"><span>MACD 信号线</span><b class="mono" id="indMacdSignal">—</b></div>
+                <div class="ind-row"><span>MACD 柱</span><b class="mono" id="indMacdHist">—</b><small id="indMacdNote"></small></div>
+              </div>
+
+              <div class="ind-block">
+                <div class="ind-block-head"><span>波动率</span><small>止损与目标距离的基准</small></div>
+                <div class="ind-row"><span>ATR 14</span><b class="mono" id="indAtr">—</b><small id="indAtrNote"></small></div>
+                <div class="ind-row"><span>BOLL 上轨</span><b class="mono" id="indBbU">—</b></div>
+                <div class="ind-row"><span>BOLL 中轨</span><b class="mono" id="indBbM">—</b></div>
+                <div class="ind-row"><span>BOLL 下轨</span><b class="mono" id="indBbL">—</b></div>
+                <div class="ind-row"><span>带宽分位</span><b class="mono" id="indBbPct">—</b><small>过去 100 根 K 线中的分位；低 = 收缩，高 = 扩张</small></div>
+              </div>
+
+              <div class="ind-block">
+                <div class="ind-block-head"><span>价格参考</span><small>VWAP 为滚动 24h，不是官方结算价</small></div>
+                <div class="ind-row"><span>VWAP (24h)</span><b class="mono" id="indVwap">—</b><small id="indVwapNote"></small></div>
+                <div class="ind-row"><span>摆动高点</span><b class="mono" id="indSwingH">—</b></div>
+                <div class="ind-row"><span>摆动低点</span><b class="mono" id="indSwingL">—</b></div>
+                <div class="ind-row"><span>区间高 / 低</span><b class="mono" id="indRange">—</b></div>
+              </div>
+
+              <p class="ind-note" id="indNote">指标随所选周期 K 线更新；交易信号只使用已收盘 K 线的指标，避免盘中重绘。</p>
+              <p class="panel-footnote" id="techFootSource">数据源：等待 K 线数据</p>
+            </aside>
+
+            <section class="panel levels-panel">
+              <div class="panel-head">
+                <div><span class="kicker">PRICE REFERENCES</span><h2>关键价位与日内参考</h2></div>
+                <span class="chip-soft">1h 摆动点 + 1h ATR 聚类 + 日线高低点</span>
+              </div>
+
+              <div class="day-refs">
+                <div><span>日内高点</span><b id="refDayHigh">—</b></div>
+                <div><span>日内低点</span><b id="refDayLow">—</b></div>
+                <div><span>前一交易日高点</span><b id="refPrevDayHigh">—</b></div>
+                <div><span>前一交易日低点</span><b id="refPrevDayLow">—</b></div>
+                <div><span>最新价</span><b id="refLast">—</b></div>
+              </div>
+
+              <div class="table-scroll">
+                <table class="levels-table">
+                  <thead>
+                    <tr><th scope="col">类型</th><th scope="col">价位</th><th scope="col">距现价</th><th scope="col">来源</th><th scope="col">聚类强度（触碰次数）</th></tr>
+                  </thead>
+                  <tbody id="techLevelsBody">
+                    <tr><td class="empty-cell" colspan="5">等待 K 线数据…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <p class="panel-footnote" id="techLevelsFoot">关键价位用于选择限价入场区、止损位置与判断目标空间是否被压制；它们是滚动更新的参考区，不是保证生效的“神奇价位”。</p>
+            </section>
+          </div>
+
+          <section class="content">
+            <aside class="side">
+              <div class="footnote">
+                <p>K 线数据由本站后端采集，来自 Binance 网页端 U本位永续合约 K 线接口（SOLUSDT 永续）：所有周期每 1 分钟刷新；每个周期读取最近 400 根，时间为 UTC。指标在服务端计算。</p>
+                <p>指标都在浏览器内按标准公式计算：EMA 为指数移动平均；BOLL 为 20 根均线 ± 2 倍标准差，带宽分位为最近 100 根 K 线中的百分位；RSI 为 14 周期 Wilder 平滑；MACD 为 12/26/9；ADX 为 14 周期并附 +DI / −DI；ATR 为 14 周期；VWAP 为滚动 24 小时成交量加权均价（按所选周期 K 线计算，不是交易所官方结算价）。</p>
+                <p>指标快照只使用已收盘的 K 线，避免盘中变化造成误读；可在指标快照顶部切换 5 个周期查看。</p>
+                <p>关键价位由 1 小时摆动高低点（左右各 3 根 K 线确认）、1 小时 VWAP、前一交易日与日内高低点汇总，按 1 小时 ATR 的 0.45 倍聚类合并（触碰次数即聚类强度），分别取现价下方和上方最近的 5 个。它们是滚动更新的参考区，不是保证生效的价位。</p>
+                <p>仅作行情展示，不构成投资建议。</p>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="js/engine.js?v=20261229p1" defer></script>
+  <script src="tech.js?v=20261229p1" defer></script>
+  <script src="signals.js?v=20261229p1" defer></script>
+  <script src="app.js?v=20261229p1" defer></script>
+  <script>
+    // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
