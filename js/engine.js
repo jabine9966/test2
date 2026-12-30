@@ -423,6 +423,7 @@ const I = RadarIndicators;
 const SYMBOL = 'SOLUSDT';
 const BIG_USD = 50000;
 const WIN_2H = 2 * 60 * 60 * 1000;
+const MAX_TRADE_RECORDS = 60000; // 硬上限：最近 2 小时最多保留 6 万笔聚合成交
 const WIN_15M = 15 * 60 * 1000;
 const BIG_BUCKET_MS = 5 * 60 * 1000;
 const BIG_BUCKETS = 24;
@@ -503,6 +504,7 @@ async function seedTrades() {
     if (!Array.isArray(rows)) throw new Error('bad aggTrades payload');
   }
   store.trades = [...byId.values()].sort((a, b) => a.id - b.id);
+  if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
   store.lastAggId = store.trades.length ? store.trades[store.trades.length - 1].id : 0;
 }
 
@@ -526,6 +528,7 @@ async function pollTrades() {
   let i = 0;
   while (i < store.trades.length && store.trades[i].t < cutoff) i++;
   if (i) store.trades.splice(0, i);
+  if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
 }
 
 function flowStats(now) {
@@ -640,6 +643,13 @@ function toTakerRows(rows) {
   return out.sort((a, b) => a.t - b.t);
 }
 
+function mergeTailRows(previous, incoming, limit = 30) {
+  const byTime = new Map();
+  for (const row of (previous || [])) byTime.set(row.t, row);
+  for (const row of (incoming || [])) byTime.set(row.t, row);
+  return [...byTime.values()].sort((a, b) => a.t - b.t).slice(-limit);
+}
+
 function toOiRows(rows) {
   if (!Array.isArray(rows)) return [];
   const seen = new Set(); const out = [];
@@ -684,7 +694,10 @@ async function pollLongShort() {
   store.slowVersion += 1;
   store.ls = {
     updatedAt: Date.now(),
-    marketAcc, topPos, topAcc, taker,
+    marketAcc: mergeTailRows(store.ls && store.ls.marketAcc, marketAcc),
+    topPos: mergeTailRows(store.ls && store.ls.topPos, topPos),
+    topAcc: mergeTailRows(store.ls && store.ls.topAcc, topAcc),
+    taker: mergeTailRows(store.ls && store.ls.taker, taker),
     latest: {
       marketRatio: lastM.ratio, marketRatioDelta1h: prevM ? lastM.ratio - prevM.ratio : null,
       topPosRatio: lastT.ratio, topPosRatioDelta1h: prevT ? lastT.ratio - prevT.ratio : null,
@@ -734,9 +747,10 @@ async function pollOpenInterest() {
   const oChg = prev1h ? pct(last.usd, prev1h.usd) : null;
   const signal = oiSignalFor(pChg, oChg);
   store.slowVersion += 1;
+  const mergedOiRows = mergeTailRows(store.oi && store.oi.rows, rows);
   store.oi = {
     updatedAt: Date.now(),
-    rows,
+    rows: mergedOiRows,
     latest: {
       usd: last.usd, coins: last.coins,
       chg1h: oChg,
@@ -759,9 +773,17 @@ function mapKlines(rows) {
 
 async function pollKlines() {
   const results = await Promise.allSettled(I.TFS.map(async (tf) => {
-    const rows = await getJson(`/fapi/v1/klines?symbol=${SYMBOL}&interval=${tf}&limit=${I.KLINE_LIMIT}`);
-    if (!Array.isArray(rows) || rows.length < 2) throw new Error(`bad klines ${tf}`);
-    const candles = mapKlines(rows);
+    const previous = store.klines[tf] || [];
+    const lastTime = previous.length ? previous[previous.length - 1].time : 0;
+    const query = lastTime
+      ? `symbol=${SYMBOL}&interval=${tf}&startTime=${lastTime}&limit=${I.KLINE_LIMIT}`
+      : `symbol=${SYMBOL}&interval=${tf}&limit=${I.KLINE_LIMIT}`;
+    const rows = await getJson(`/fapi/v1/klines?${query}`);
+    if (!Array.isArray(rows) || (!previous.length && rows.length < 2) || (previous.length && !rows.length)) throw new Error(`bad klines ${tf}`);
+    const incoming = mapKlines(rows);
+    const byTime = new Map(previous.map((c) => [c.time, c]));
+    for (const candle of incoming) byTime.set(candle.time, candle);
+    const candles = [...byTime.values()].sort((a, b) => a.time - b.time).slice(-I.KLINE_LIMIT);
     if (candles.length < 2) throw new Error(`bad klines ${tf}`);
     return [tf, candles];
   }));
@@ -837,9 +859,9 @@ function snapshot() {
 
 /* ---------- 对外接口：启动 / 停止 / 推送 ---------- */
 const jobs = [
-  schedule('ticker', 5000, pollTicker),
-  schedule('trades', 10000, pollTrades),
-  schedule('klines', 60000, pollKlines),
+  schedule('ticker', 3000, pollTicker),
+  schedule('trades', 5000, pollTrades),
+  schedule('klines', 30000, pollKlines),
   schedule('longShort', 5 * 60 * 1000, pollLongShort),
   schedule('openInterest', 5 * 60 * 1000, pollOpenInterest),
 ];
