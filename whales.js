@@ -517,7 +517,7 @@
     resetDaily();
     renderControls();
     if (state.busy || !state.key || !state.autoMin) return;
-    if (panel.hidden || document.hidden) return;
+    if (document.hidden) return;
     const last = state.snap && state.snap.ts ? state.snap.ts : 0;
     if (Date.now() - last < state.autoMin * 60000) return;
     // 自动刷新后仍要留下 20% 的每日额度给手动刷新
