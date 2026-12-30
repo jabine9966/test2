@@ -1411,16 +1411,20 @@
   const WHALE_PREFS_KEY = 'solradar.whales.prefs';
   const WHALE_QUOTA_STORE = 'solradar.whales.quota';
   const WHALE_KEY_STORE = 'solradar.whales.key';
+  const HL_ACCOUNT_STORE = 'solradar.hyperliquid.accounts';
+  const HL_SNAPSHOT_STORE = 'solradar.hyperliquid.snapshots';
+  const HL_FILLS_STORE = 'solradar.hyperliquid.fills.v1';
   const CACHE_PREFIX = 'radar-pwa-';
   // 本机数据条目（不含 TraderSpy 密钥，密钥在“数据源与密钥”里单独清除）
   const DATA_ITEMS = [
     { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
-    { id: 'snapshot', label: '巨鲸快照', keys: [WHALE_SNAP_KEY] },
+    { id: 'snapshot', label: 'TraderSpy 巨鲸快照', keys: [WHALE_SNAP_KEY] },
+    { id: 'hyperliquid', label: 'Hyperliquid 账户、持仓快照与成交', keys: [HL_ACCOUNT_STORE, HL_SNAPSHOT_STORE, HL_FILLS_STORE] },
     { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
     { id: 'settings', label: '应用偏好', keys: [SETTINGS_KEY] },
     { id: 'offline', label: '离线应用文件', cache: true },
   ];
-  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'offline'];   // “清理缓存与记录”包含的条目
+  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'offline'];   // “清理缓存与记录”包含的条目
 
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
@@ -1530,7 +1534,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20261231c';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20261231d';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
