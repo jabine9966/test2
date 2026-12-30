@@ -11,7 +11,7 @@
   };
   const CALLS_PER_REFRESH = 3; // 汇总 + 精英榜 + SOL 持仓
   const AUTO_RESERVE_RATIO = 0.2; // 自动刷新至少保留 20% 的每日额度
-  const AUTOS = [0, 30, 60, 120];
+  const AUTOS = [0, 15, 30, 60, 120];
   const DEFAULT_LIMIT = 300; // 免费版每天 300 次，实际以接口返回的 X-RateLimit-Limit 为准
   const RATE_FAST_MS = 30 * 1000; // 同一轮刷新内遇到每分钟频率限制时的等待
   const MAX_POS_ROWS = 25;
@@ -47,7 +47,7 @@
   const savedSnap = readStore(STORE.snap, null);
   const state = {
     key: String(readStore(STORE.key, '') || ''),
-    autoMin: AUTOS.includes(Number(prefs.autoMin)) ? Number(prefs.autoMin) : 60,
+    autoMin: AUTOS.includes(Number(prefs.autoMin)) ? Number(prefs.autoMin) : 30,
     quota: { limit: DEFAULT_LIMIT, remaining: DEFAULT_LIMIT, reset: nextUtcMidnight(), tail: '', known: false },
     snap: savedSnap && typeof savedSnap === 'object' && typeof savedSnap.ts === 'number' ? savedSnap : null,
     busy: false,
