@@ -1126,6 +1126,117 @@
     drawBigSpark(sums);
   }
 
+  /* ---------- CVD 与 CVD 差值 ---------- */
+  const cvdEls = {
+    line: $('cvdLine'), delta: $('cvdDelta'), empty: $('cvdEmpty'), updated: $('cvdUpdated'),
+    cum: $('cvdValue'), w5: $('cvdW5'), w15: $('cvdW15'), w60: $('cvdW60'),
+  };
+  function prepCanvas(canvas) {
+    if (!canvas) return null;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+  function setSignedText(el, v) {
+    el.textContent = compactUSDT(v, true);
+    el.className = v > 0 ? 'up' : v < 0 ? 'down' : '';
+  }
+  function clearCvd() {
+    state.cvd = null;
+    if (cvdEls.cum) { cvdEls.cum.textContent = '—'; cvdEls.cum.className = ''; }
+    for (const el of [cvdEls.w5, cvdEls.w15, cvdEls.w60]) if (el) { el.textContent = '—'; el.className = ''; }
+    if (cvdEls.updated) cvdEls.updated.textContent = '等待数据';
+    for (const c of [cvdEls.line, cvdEls.delta]) {
+      const p = prepCanvas(c);
+      if (p) p.ctx.clearRect(0, 0, p.w, p.h);
+    }
+    if (cvdEls.empty) { cvdEls.empty.hidden = false; cvdEls.empty.textContent = '等待成交数据…'; }
+  }
+  function drawCvdLine(series) {
+    const p = prepCanvas(cvdEls.line);
+    if (!p) return;
+    const { ctx, w, h } = p;
+    const vals = series.map((b) => b.cvd);
+    let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    const span = (hi - lo) || 1;
+    lo -= span * 0.08; hi += span * 0.08;
+    const padX = 7, top = 6, bottom = 6;
+    const x = (i) => padX + (i / (vals.length - 1)) * (w - padX * 2);
+    const y = (v) => top + ((hi - v) / (hi - lo)) * (h - top - bottom);
+    // 零线
+    ctx.strokeStyle = 'rgba(148, 170, 200, 0.28)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(padX, y(0)); ctx.lineTo(w - padX, y(0)); ctx.stroke();
+    ctx.setLineDash([]);
+    const last = vals[vals.length - 1];
+    const color = last >= 0 ? '#0ecb81' : '#f6465d';
+    // 零线与曲线之间的填充
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(0));
+    for (let i = 0; i < vals.length; i++) ctx.lineTo(x(i), y(vals[i]));
+    ctx.lineTo(x(vals.length - 1), y(0));
+    ctx.closePath();
+    ctx.fillStyle = last >= 0 ? 'rgba(14, 203, 129, 0.16)' : 'rgba(246, 70, 93, 0.16)';
+    ctx.fill();
+    // 曲线
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(vals[0]));
+    for (let i = 1; i < vals.length; i++) ctx.lineTo(x(i), y(vals[i]));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    // 末端圆点
+    ctx.beginPath();
+    ctx.arc(x(vals.length - 1), y(last), 3, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function drawCvdDelta(series) {
+    const p = prepCanvas(cvdEls.delta);
+    if (!p) return;
+    const { ctx, w, h } = p;
+    const deltas = series.map((b) => b.delta);
+    const max = Math.max(...deltas.map((v) => Math.abs(v)));
+    if (!(max > 0)) return;
+    const padX = 7, pad = 4;
+    const mid = h / 2;
+    const scale = (h / 2 - pad) / max;
+    const slot = (w - padX * 2) / deltas.length;
+    const bw = Math.max(2, slot * 0.62);
+    ctx.strokeStyle = 'rgba(148, 170, 200, 0.28)';
+    ctx.beginPath(); ctx.moveTo(padX, mid); ctx.lineTo(w - padX, mid); ctx.stroke();
+    deltas.forEach((v, i) => {
+      if (!v) return;
+      const bh = Math.max(1, Math.abs(v) * scale);
+      const x0 = padX + i * slot + (slot - bw) / 2;
+      ctx.fillStyle = v > 0 ? '#0ecb81' : '#f6465d';
+      ctx.fillRect(x0, v > 0 ? mid - bh : mid, bw, bh);
+    });
+  }
+  function renderCvd() {
+    const c = state.cvd;
+    if (!c || !Array.isArray(c.series) || !c.series.length) { clearCvd(); return; }
+    const hasTrades = c.series.some((b) => b.buy + b.sell > 0);
+    if (!hasTrades) { clearCvd(); return; }
+    setSignedText(cvdEls.cum, c.cvd);
+    cvdEls.cum.className = c.cvd > 0 ? 'up' : c.cvd < 0 ? 'down' : '';
+    setSignedText(cvdEls.w5, c.windows['5m']);
+    setSignedText(cvdEls.w15, c.windows['15m']);
+    setSignedText(cvdEls.w60, c.windows['1h']);
+    if (cvdEls.updated) cvdEls.updated.textContent = `更新至 ${formatClock(serverNow()).slice(0, 5)}`;
+    if (cvdEls.empty) cvdEls.empty.hidden = true;
+    drawCvdLine(c.series);
+    drawCvdDelta(c.series);
+  }
+
   /* ---------- 连接与推送 ---------- */
   // 收到后端推送后，把数据交给各个面板渲染
   function onServerData(snap) {
@@ -1148,6 +1259,7 @@
     if (Array.isArray(snap.spark) && snap.spark.length) applyKlines(snap.spark.map((x) => [x.t, 0, 0, 0, x.c]));
     if (snap.longShort && snap.longShort.marketAcc && snap.longShort.marketAcc.length) applyLongShort(snap.longShort);
     if (snap.openInterest && Array.isArray(snap.openInterest.rows) && snap.openInterest.rows.length) applyOi(snap.openInterest);
+    if (snap.cvd) { state.cvd = snap.cvd; renderCvd(); }
     if (snap.tech && TECH) TECH.setData(snap.tech);
     if (SIGNALS) SIGNALS.touch();
   }
@@ -1201,6 +1313,7 @@
     setToggleUI(false);
     updateSymbolUI();
     resetPanelsUI();
+    clearCvd();
     if (SIGNALS) SIGNALS.resetRuntime();
     if (TECH) TECH.reset();
     setConn('connecting', '正在连接');
@@ -1254,6 +1367,7 @@
     if (state.bigSparkReady) { state.bigSparkKey = ''; updateBigSpark(); }
     if (state.ls.loaded) { state.lsSparkKey = ''; updateLsSpark(); }
     if (state.oi.loaded) { state.oiSparkKey = ''; updateOiSpark(); }
+    if (state.cvd) renderCvd();
   }
   // 巨鲸脚本只在第一次打开巨鲸页时加载，首屏不用下载它
   let whalesLoaded = false;
@@ -1261,7 +1375,7 @@
     if (whalesLoaded) return;
     whalesLoaded = true;
     const s = document.createElement('script');
-    s.src = 'whales.js?v=20261229p3';
+    s.src = 'whales.js?v=20261229p5';
     s.async = true;
     document.head.appendChild(s);
   }

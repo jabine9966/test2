@@ -13,7 +13,7 @@
   <meta name="description" content="基于 Binance U本位永续合约公共实时行情接口的 SOL 永续逐笔成交与技术分析仪表盘。">
   <title>逐笔雷达 · SOL 永续实时成交仪表盘</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0b90b'/%3E%3Cpath d='M6 17h5l3-8 4 14 3-6h5' fill='none' stroke='%23070a0f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261229p3">
+  <link rel="stylesheet" href="styles.css?v=20261229p5">
 </head>
 <body data-conn="connecting">
   <header class="topbar">
@@ -148,6 +148,73 @@
       <!-- ============ 02 市场数据 ============ -->
       <section class="tab-panel" id="panel-market" role="tabpanel" aria-label="市场数据" hidden>
         <div class="shell">
+          <section class="oi-section" aria-label="持仓量">
+            <article class="panel oi-panel" data-oi-panel>
+              <div class="panel-head">
+                <div><h2>持仓量</h2><p>未平仓合约总量 · 每 5 分钟更新</p></div>
+                <span class="chip-soft" id="oiUpdated">等待数据</span>
+              </div>
+
+              <div class="oi-main">
+                <div class="oi-item">
+                  <div class="oi-item-top">
+                    <span class="oi-label">持仓量（美元）</span>
+                    <strong class="oi-val" id="oiValue">—</strong>
+                    <span class="oi-chg" id="oiChg1h">—</span>
+                  </div>
+                  <div class="oi-item-foot">
+                    <span>币数 <b id="oiCoins">—</b></span>
+                    <span>近 2 小时 <b id="oiChg2h">—</b></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="oi-spark">
+                <div class="oi-spark-head">
+                  <span class="oi-legend"><i></i>持仓量（亿美元）</span>
+                  <span class="ls-span">最近 2 小时 · 5 分钟一格</span>
+                </div>
+                <div class="oi-spark-wrap">
+                  <canvas id="oiSpark" role="img" aria-label="最近 2 小时持仓量走势"></canvas>
+                  <div class="oi-spark-empty" id="oiSparkEmpty">等待持仓量数据…</div>
+                </div>
+              </div>
+
+              <div class="ls-signal">
+                <div class="ls-signal-row"><span class="ls-signal-key">价格 vs 持仓</span><strong id="oiSignal">—</strong></div>
+                <div class="ls-signal-row"><span class="ls-signal-key">近 1 小时涨跌</span><strong id="oiTrend">—</strong></div>
+              </div>
+            </article>
+          </section>
+
+          <!-- CVD 与 CVD 差值（持仓量下方） -->
+          <section class="cvd-section" aria-label="CVD 与 CVD 差值">
+            <article class="panel cvd-panel">
+              <div class="panel-head">
+                <div><h2>CVD 与 CVD 差值</h2><p>累计成交量差 = 主动买入额 − 主动卖出额 · 最近 2 小时 · 5 分钟一格</p></div>
+                <span class="chip-soft" id="cvdUpdated">等待数据</span>
+              </div>
+
+              <div class="cvd-stats">
+                <div class="cvd-stat cvd-stat-main"><span>CVD（2 小时累计）</span><strong id="cvdValue">—</strong></div>
+                <div class="cvd-stat"><span>5 分钟差值</span><strong id="cvdW5">—</strong></div>
+                <div class="cvd-stat"><span>15 分钟差值</span><strong id="cvdW15">—</strong></div>
+                <div class="cvd-stat"><span>1 小时差值</span><strong id="cvdW60">—</strong></div>
+              </div>
+
+              <div class="cvd-chart">
+                <div class="cvd-chart-head"><span class="oi-legend"><i class="cvd-legend-line"></i>CVD 累计线</span><span class="ls-span">最近 2 小时</span></div>
+                <div class="cvd-canvas-wrap"><canvas id="cvdLine" role="img" aria-label="最近 2 小时 CVD 累计走势"></canvas></div>
+              </div>
+
+              <div class="cvd-chart">
+                <div class="cvd-chart-head"><span class="oi-legend"><i class="cvd-legend-bar"></i>CVD 差值（每 5 分钟）</span><span class="ls-span">绿 = 买方主导 · 红 = 卖方主导</span></div>
+                <div class="cvd-canvas-wrap cvd-canvas-small"><canvas id="cvdDelta" role="img" aria-label="每 5 分钟 CVD 差值柱状图"></canvas></div>
+                <div class="cvd-empty" id="cvdEmpty">等待成交数据…</div>
+              </div>
+            </article>
+          </section>
+
           <section class="flow-grid" aria-label="主动买卖力量">
             <article class="panel flow-panel">
               <div class="panel-head">
@@ -289,45 +356,6 @@
               <div class="ls-signal">
                 <div class="ls-signal-row"><span class="ls-signal-key">大户 vs 散户</span><strong id="lsDiverge">—</strong></div>
                 <div class="ls-signal-row"><span class="ls-signal-key">人群拥挤度</span><strong id="lsCrowd">—</strong></div>
-              </div>
-            </article>
-          </section>
-
-          <section class="oi-section" aria-label="持仓量">
-            <article class="panel oi-panel" data-oi-panel>
-              <div class="panel-head">
-                <div><h2>持仓量</h2><p>未平仓合约总量 · 每 5 分钟更新</p></div>
-                <span class="chip-soft" id="oiUpdated">等待数据</span>
-              </div>
-
-              <div class="oi-main">
-                <div class="oi-item">
-                  <div class="oi-item-top">
-                    <span class="oi-label">持仓量（美元）</span>
-                    <strong class="oi-val" id="oiValue">—</strong>
-                    <span class="oi-chg" id="oiChg1h">—</span>
-                  </div>
-                  <div class="oi-item-foot">
-                    <span>币数 <b id="oiCoins">—</b></span>
-                    <span>近 2 小时 <b id="oiChg2h">—</b></span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="oi-spark">
-                <div class="oi-spark-head">
-                  <span class="oi-legend"><i></i>持仓量（亿美元）</span>
-                  <span class="ls-span">最近 2 小时 · 5 分钟一格</span>
-                </div>
-                <div class="oi-spark-wrap">
-                  <canvas id="oiSpark" role="img" aria-label="最近 2 小时持仓量走势"></canvas>
-                  <div class="oi-spark-empty" id="oiSparkEmpty">等待持仓量数据…</div>
-                </div>
-              </div>
-
-              <div class="ls-signal">
-                <div class="ls-signal-row"><span class="ls-signal-key">价格 vs 持仓</span><strong id="oiSignal">—</strong></div>
-                <div class="ls-signal-row"><span class="ls-signal-key">近 1 小时涨跌</span><strong id="oiTrend">—</strong></div>
               </div>
             </article>
           </section>
@@ -529,10 +557,10 @@
     </a>
   </nav>
 
-  <script src="js/engine.js?v=20261229p3" defer></script>
-  <script src="tech.js?v=20261229p3" defer></script>
-  <script src="signals.js?v=20261229p3" defer></script>
-  <script src="app.js?v=20261229p3" defer></script>
+  <script src="js/engine.js?v=20261229p5" defer></script>
+  <script src="tech.js?v=20261229p5" defer></script>
+  <script src="signals.js?v=20261229p5" defer></script>
+  <script src="app.js?v=20261229p5" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {

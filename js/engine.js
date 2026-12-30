@@ -570,6 +570,33 @@ function bigSpark(now) {
   return buckets;
 }
 
+// CVD（累计成交量差）：每 5 分钟的主动买入额 − 主动卖出额，并按时间累计（窗口：最近 2 小时）
+const CVD_BUCKET_MS = 5 * 60 * 1000;
+function cvdSnapshot(now) {
+  const start = now - WIN_2H;
+  const N = Math.round(WIN_2H / CVD_BUCKET_MS);
+  const buy = new Array(N).fill(0), sell = new Array(N).fill(0);
+  const from5 = now - 5 * 60 * 1000, from15 = now - WIN_15M, from60 = now - 60 * 60 * 1000;
+  let d5 = 0, d15 = 0, d60 = 0;
+  for (const x of store.trades) {
+    if (x.t < start) continue;
+    const idx = Math.min(N - 1, Math.floor((x.t - start) / CVD_BUCKET_MS));
+    if (x.buy) buy[idx] += x.usd; else sell[idx] += x.usd;
+    const sgn = x.buy ? x.usd : -x.usd;
+    if (x.t >= from60) d60 += sgn;
+    if (x.t >= from15) d15 += sgn;
+    if (x.t >= from5) d5 += sgn;
+  }
+  let cum = 0;
+  const series = buy.map((b, i) => {
+    const delta = b - sell[i];
+    cum += delta;
+    return { t: start + i * CVD_BUCKET_MS, buy: b, sell: sell[i], delta, cvd: cum };
+  });
+  // 窗口内的 CVD 变化 = 该窗口内所有成交的 (买入 − 卖出)
+  return { bucketMin: 5, windowMin: 120, series, cvd: cum, windows: { '5m': d5, '15m': d15, '1h': d60, '2h': cum } };
+}
+
 function tradeSnapshot(now) {
   const flow = flowStats(now);
   const all15 = flow.buyQuote + flow.sellQuote;
@@ -581,6 +608,7 @@ function tradeSnapshot(now) {
       '2h': bigWindow(now, WIN_2H, all15),
     },
     bigSpark: bigSpark(now),
+    cvd: cvdSnapshot(now),
     tradeCount2h: store.trades.length,
   };
 }
@@ -785,6 +813,7 @@ function fastSnapshot() {
     flow: trades.flow,
     big: trades.big,
     bigSpark: trades.bigSpark,
+    cvd: trades.cvd,
     tradeCount2h: trades.tradeCount2h,
     sources: store.sources,
     binanceWeight1m: lastWeight.value,

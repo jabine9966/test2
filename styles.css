@@ -680,3 +680,38 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 700px) {
   input, select, textarea { font-size: 16px; }
 }
+
+/* ---------- CVD 与 CVD 差值（持仓量下方） ---------- */
+.cvd-section { min-width: 0; }
+.cvd-panel { padding: 14px 22px 14px; display: flex; flex-direction: column; gap: 12px; }
+.cvd-panel .panel-head h2 { font-size: 15px; }
+.cvd-panel .panel-head p { margin-top: 2px; font-size: 11px; }
+.cvd-stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; }
+.cvd-stat { padding: 9px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.026); border: 1px solid var(--line); min-width: 0; }
+.cvd-stat span { display: block; font-size: 10px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cvd-stat strong { display: block; margin-top: 3px; font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cvd-stat-main strong { font-size: 17px; }
+.cvd-stat strong.up { color: var(--green); }
+.cvd-stat strong.down { color: var(--red); }
+.cvd-chart { min-width: 0; }
+.cvd-chart-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+.cvd-legend-line { display: block; width: 14px; border-top: 2px solid var(--amber); border-radius: 2px; }
+.cvd-legend-bar { display: inline-block; width: 8px; height: 10px; border-radius: 2px; background: linear-gradient(var(--green) 50%, var(--red) 50%); }
+.cvd-canvas-wrap { position: relative; height: 96px; min-width: 0; }
+.cvd-canvas-small { height: 64px; }
+.cvd-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+.cvd-empty { font-size: 11px; color: var(--faint); text-align: center; padding: 4px 0 0; }
+@media (max-width: 560px) {
+  .cvd-stats { grid-template-columns: 1fr 1fr; }
+  .cvd-stat-main { grid-column: span 2; }
+}
+
+/* CVD 图例：提高选择器优先级，覆盖持仓量图例的紫色样式 */
+.cvd-chart-head i.cvd-legend-line { display: block; width: 14px; height: 0; border-top: 2px solid #c9d3e0; border-radius: 2px; }
+.cvd-chart-head i.cvd-legend-bar { display: inline-block; width: 8px; height: 10px; border: 0; border-radius: 2px; background: linear-gradient(var(--green) 50%, var(--red) 50%); }
+@media (max-width: 560px) {
+  .cvd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cvd-stat-main { grid-column: span 3; }
+  .cvd-stat strong { font-size: 12px; }
+  .cvd-stat-main strong { font-size: 17px; }
+}
