@@ -1360,7 +1360,7 @@
     const m = /^#\/([a-z-]+)/.exec(location.hash || '');
     let t = m ? m[1] : '';
     if (t === 'technical') t = 'market';   // 旧链接：技术分析已并入市场数据与决策中心
-    return TABS.includes(t) ? t : readDefaultTab();
+    return TABS.includes(t) ? t : 'decision';
   }
   // 市场数据面板在隐藏时画布宽度为 0，切回来时重置缓存键并重画
   function redrawMarketCharts() {
@@ -1376,7 +1376,7 @@
     if (whalesLoaded) return;
     whalesLoaded = true;
     const s = document.createElement('script');
-    s.src = 'whales.js?v=20261229p6';
+    s.src = 'whales.js?v=20261231p8';
     s.async = true;
     document.head.appendChild(s);
   }
@@ -1412,13 +1412,12 @@
   const WHALE_QUOTA_STORE = 'solradar.whales.quota';
   const WHALE_KEY_STORE = 'solradar.whales.key';
   const CACHE_PREFIX = 'radar-pwa-';
-  const OPENABLE_TABS = ['decision', 'market', 'whales'];
   // 本机数据条目（不含 TraderSpy 密钥，密钥在“数据源与密钥”里单独清除）
   const DATA_ITEMS = [
     { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
     { id: 'snapshot', label: '巨鲸快照', keys: [WHALE_SNAP_KEY] },
     { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
-    { id: 'settings', label: '显示设置', keys: [SETTINGS_KEY] },
+    { id: 'settings', label: '应用偏好', keys: [SETTINGS_KEY] },
     { id: 'offline', label: '离线应用文件', cache: true },
   ];
   const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'offline'];   // “清理缓存与记录”包含的条目
@@ -1428,10 +1427,6 @@
   }
   function writeSettings(v) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch (e) { /* 无痕模式等 */ }
-  }
-  function readDefaultTab() {
-    const t = readSettings().defaultTab;
-    return OPENABLE_TABS.includes(t) ? t : 'decision';
   }
   function setSettingsConn(text) {
     const el = $('stBinance');
@@ -1503,7 +1498,6 @@
     $('stKey').textContent = maskedKeyStatus();
     $('stCurVer').textContent = APP_VERSION;
     showUpdateResultOnce();
-    $('stDefaultTab').value = readDefaultTab();
     const storageEl = $('stStorage');
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then((e) => {
@@ -1536,7 +1530,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20261229h';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20261231a';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
@@ -1626,11 +1620,6 @@
   }
 
   function bindSettings() {
-    $('stDefaultTab').addEventListener('change', (ev) => {
-      const v = readSettings();
-      v.defaultTab = ev.target.value;
-      writeSettings(v);
-    });
     // 保存/清除密钥的按钮在本页：操作后刷新本页的密钥状态
     for (const id of ['whSaveKey', 'whForgetKey']) {
       const el = $(id);
