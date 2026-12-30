@@ -430,7 +430,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid rgba(240, 185, 1
 .tabs {
   position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
   width: 100%; max-width: 720px; z-index: 50;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
   padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   background: rgba(7, 10, 15, 0.94);
   border-top: 1px solid var(--line);
@@ -715,3 +715,20 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   .cvd-stat strong { font-size: 12px; }
   .cvd-stat-main strong { font-size: 17px; }
 }
+
+/* ---------- 设置页 ---------- */
+.st-shell { display: flex; flex-direction: column; gap: 14px; }
+.st-card { display: flex; flex-direction: column; gap: 12px; }
+.st-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.st-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+.st-row + .st-row { border-top: 1px solid var(--line); }
+.st-row b { color: var(--text); font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-btn { font: inherit; font-size: 12.5px; font-weight: 600; min-height: 42px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.045); color: var(--text); text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; }
+.st-btn:hover { border-color: rgba(240, 185, 11, 0.4); }
+.st-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.st-btn.is-danger { color: #f6465d; border-color: rgba(246, 70, 93, 0.35); }
+.st-msg { margin: 0; font-size: 12px; color: var(--muted); min-height: 1em; }
+.st-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.st-field select { font: inherit; font-size: 16px; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.045); color: var(--text); color-scheme: dark; }
+.st-field select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }

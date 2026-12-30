@@ -185,6 +185,7 @@
 
   /* ---------- 连接状态 ---------- */
   function setConn(status, text) {
+    setSettingsConn(text);
     state.status = status;
     els.connPill.dataset.state = status;
     els.connText.textContent = text;
@@ -1354,12 +1355,12 @@
   }
 
   /* ---------- 页面栏目（选项卡） ---------- */
-  const TABS = ['decision', 'market', 'whales'];
+  const TABS = ['decision', 'market', 'whales', 'settings'];
   function tabFromHash() {
     const m = /^#\/([a-z-]+)/.exec(location.hash || '');
     let t = m ? m[1] : '';
     if (t === 'technical') t = 'market';   // 旧链接：技术分析已并入市场数据与决策中心
-    return TABS.includes(t) ? t : 'decision';
+    return TABS.includes(t) ? t : readDefaultTab();
   }
   // 市场数据面板在隐藏时画布宽度为 0，切回来时重置缓存键并重画
   function redrawMarketCharts() {
@@ -1394,6 +1395,7 @@
     }
     if (changed && tab === 'market') redrawMarketCharts();
     if (tab === 'whales') ensureWhales();
+    if (tab === 'settings') renderSettings();
     if ((tab === 'market' || tab === 'decision') && TECH) TECH.onShow();
     if (changed && !(opts && opts.initial)) window.scrollTo(0, 0);
   }
@@ -1402,10 +1404,78 @@
     window.addEventListener('hashchange', () => setTab(tabFromHash()));
   }
 
+  /* ---------- 设置页 ---------- */
+  const SETTINGS_KEY = 'solradar.settings.v1';
+  const SIGNAL_STORE_KEY = 'solradar.signals.v1';
+  const WHALE_SNAP_KEY = 'solradar.whales.snapshot';
+  const WHALE_KEY_STORE = 'solradar.whales.key';
+  const WHALE_QUOTA_STORE = 'solradar.whales.quota';
+  const OPENABLE_TABS = ['decision', 'market', 'whales'];
+  function readSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function writeSettings(v) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch (e) { /* 无痕模式等 */ }
+  }
+  function readDefaultTab() {
+    const t = readSettings().defaultTab;
+    return OPENABLE_TABS.includes(t) ? t : 'decision';
+  }
+  function setSettingsConn(text) {
+    const el = $('stBinance');
+    if (el) el.textContent = text;
+  }
+  function maskedKeyStatus() {
+    let raw = null;
+    try { raw = localStorage.getItem(WHALE_KEY_STORE); } catch (e) { raw = null; }
+    if (!raw) return '未保存';
+    let key = '';
+    try { key = String(JSON.parse(raw) || ''); } catch (e) { key = ''; }
+    return key ? '已保存（尾号 ' + key.slice(-6) + '）' : '未保存';
+  }
+  function renderSettings() {
+    setSettingsConn(els.connText ? els.connText.textContent : '—');
+    $('stKey').textContent = maskedKeyStatus();
+    $('stDefaultTab').value = readDefaultTab();
+    const storageEl = $('stStorage');
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then((e) => {
+        const mb = (e.usage || 0) / 1048576;
+        storageEl.textContent = mb < 0.1 ? '不足 0.1 MB' : mb.toFixed(1) + ' MB';
+      }).catch(() => { storageEl.textContent = '不可用'; });
+    } else {
+      storageEl.textContent = '不可用';
+    }
+  }
+  function bindSettings() {
+    $('stDefaultTab').addEventListener('change', (ev) => {
+      const v = readSettings();
+      v.defaultTab = ev.target.value;
+      writeSettings(v);
+    });
+    $('stClearKey').addEventListener('click', () => {
+      const msg = $('stKeyMsg');
+      if (!confirm('清除本机保存的 TraderSpy 密钥？清除后巨鲸页无法读取数据，直到你重新填写。')) return;
+      try { localStorage.removeItem(WHALE_KEY_STORE); localStorage.removeItem(WHALE_QUOTA_STORE); } catch (e) { /* ignore */ }
+      const forget = document.getElementById('whForgetKey');   // 巨鲸页已加载时，同步它的内存状态
+      if (forget && !forget.disabled) forget.click();
+      msg.textContent = '已清除本机密钥。';
+      $('stKey').textContent = maskedKeyStatus();
+    });
+    $('stClearCache').addEventListener('click', () => {
+      const msg = $('stCacheMsg');
+      if (!confirm('清除本机的信号记录和巨鲸快照？不会删除 TraderSpy 密钥和设置。页面将刷新。')) return;
+      try { localStorage.removeItem(SIGNAL_STORE_KEY); localStorage.removeItem(WHALE_SNAP_KEY); } catch (e) { /* ignore */ }
+      msg.textContent = '已清除，正在刷新…';
+      setTimeout(() => location.reload(), 600);
+    });
+  }
+
   /* ---------- 事件 ---------- */
   function bindEvents() {
     els.feedToggle.addEventListener('click', toggleFeed);
     if (TECH) TECH.bind();
+    bindSettings();
   }
 
   init();
