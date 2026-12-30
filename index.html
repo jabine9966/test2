@@ -458,16 +458,22 @@
               <button class="st-btn is-danger" id="whForgetKey" type="button">清除密钥</button>
             </div>
             <p class="st-msg" id="stKeyMsg" aria-live="polite"></p>
-          </article>
-          <article class="panel st-card">
-            <div class="panel-head"><div><span class="kicker">PREFERENCES</span><h2>显示</h2><p>打开应用时默认进入的页面。</p></div></div>
-            <label class="st-field"><span>默认打开页面</span>
-              <select id="stDefaultTab">
-                <option value="decision">决策中心</option>
-                <option value="market">市场数据</option>
-                <option value="whales">巨鲸与聪明钱</option>
-              </select>
-            </label>
+            <div class="wh-controls st-wh-controls">
+              <span class="chip-soft" id="whConnBadge" data-state="idle">未连接</span>
+              <div class="wh-ctrl"><span>今日剩余</span><b id="whRemaining">—</b><span>/</span><b id="whLimit">300</b><span>次</span></div>
+              <div class="wh-ctrl"><span>每次刷新</span><b>3 次</b></div>
+              <label class="wh-ctrl"><span>自动刷新</span>
+                <select id="whAutoSel" aria-label="自动刷新间隔">
+                  <option value="0">关闭</option>
+                  <option value="30">每 30 分钟</option>
+                  <option value="60" selected>每 1 小时</option>
+                  <option value="120">每 2 小时</option>
+                </select>
+              </label>
+              <div class="wh-ctrl"><span>上次更新</span><b id="whUpdated">—</b></div>
+              <button class="wh-btn is-primary" id="whRefresh" type="button">立即刷新</button>
+            </div>
+            <p class="wh-msg" id="whMsg" role="status" aria-live="polite"></p>
           </article>
           <article class="panel st-card">
             <div class="panel-head"><div><span class="kicker">UPDATE</span><h2>版本更新</h2><p>从网站（GitHub Pages）获取最新版本。只替换程序文件，不会删除密钥、设置和本机记录。</p></div></div>
@@ -497,32 +503,6 @@
       </section>
       <section class="tab-panel" id="panel-whales" role="tabpanel" aria-label="巨鲸与聪明钱" hidden>
         <div class="shell">
-          <article class="panel wh-connect">
-            <div class="panel-head">
-              <div><span class="kicker">SMART MONEY · TRADERSPY API</span><h2>数据接入</h2><p>通过 TraderSpy 接口读取巨鲸与聪明钱数据 · 密钥只保存在本机浏览器</p></div>
-              <span class="chip-soft" id="whConnBadge">未连接</span>
-            </div>
-
-            <p class="st-msg wh-key-hint">密钥在「设置」页填写。<a href="#/settings">去设置 →</a></p>
-            <div class="wh-controls">
-              <div class="wh-ctrl"><span>今日剩余</span><b id="whRemaining">—</b><span>/</span><b id="whLimit">300</b><span>次</span></div>
-              <div class="wh-ctrl"><span>每次刷新</span><b>3 次</b></div>
-              <label class="wh-ctrl"><span>自动刷新</span>
-                <select id="whAutoSel" aria-label="自动刷新间隔">
-                  <option value="0">关闭</option>
-                  <option value="30">每 30 分钟</option>
-                  <option value="60" selected>每 1 小时</option>
-                  <option value="120">每 2 小时</option>
-                </select>
-              </label>
-              <div class="wh-ctrl"><span>上次更新</span><b id="whUpdated">—</b></div>
-              <div class="wh-ctrl wh-ctrl-actions">
-                <button class="wh-btn is-primary" id="whRefresh" type="button">立即刷新</button>
-                              </div>
-            </div>
-            <p class="wh-msg" id="whMsg" role="status" aria-live="polite"></p>
-          </article>
-
           <div class="wh-grid">
             <article class="panel wh-overview">
               <div class="panel-head">
@@ -609,10 +589,10 @@
     </a>
   </nav>
 
-  <script src="js/engine.js?v=20261229p7" defer></script>
-  <script src="tech.js?v=20261229p7" defer></script>
-  <script src="signals.js?v=20261229p7" defer></script>
-  <script src="app.js?v=20261229p7" defer></script>
+  <script src="js/engine.js?v=20261231p8" defer></script>
+  <script src="tech.js?v=20261231p8" defer></script>
+  <script src="signals.js?v=20261231p8" defer></script>
+  <script src="app.js?v=20261231p8" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {
