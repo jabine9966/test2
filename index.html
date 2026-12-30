@@ -13,7 +13,7 @@
   <meta name="description" content="基于 Binance U本位永续合约公共实时行情接口的 SOL 永续逐笔成交与技术分析仪表盘。">
   <title>逐笔雷达 · SOL 永续实时成交仪表盘</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0b90b'/%3E%3Cpath d='M6 17h5l3-8 4 14 3-6h5' fill='none' stroke='%23070a0f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261229p6">
+  <link rel="stylesheet" href="styles.css?v=20261231b">
 </head>
 <body data-conn="connecting">
   <header class="topbar">
@@ -441,7 +441,8 @@
           <article class="panel st-card">
             <div class="panel-head"><div><span class="kicker">DATA SOURCES</span><h2>数据源与密钥</h2><p>行情直接连接 Binance，不需要密钥。巨鲸数据需要你自己的 TraderSpy 密钥，只保存在这台设备上。</p></div></div>
             <div class="st-rows">
-              <div class="st-row"><span>Binance 行情</span><b id="stBinance">—</b></div>
+              <div class="st-row"><span>Binance 行情与聚合指标</span><b id="stBinance">—</b></div>
+              <div class="st-row"><span>Hyperliquid 账户数据</span><b id="stHyperliquid">待连接</b></div>
               <div class="st-row"><span>TraderSpy 密钥</span><b id="stKey">未保存</b></div>
             </div>
             <div class="wh-setup" id="whSetup">
@@ -552,6 +553,39 @@
             </article>
           </div>
 
+          <article class="panel hl-panel">
+            <div class="panel-head">
+              <div><span class="kicker">HYPERLIQUID · ACCOUNT LEVEL</span><h2>Hyperliquid 独立账户监控</h2><p>通过官方公开接口查询已知钱包的 SOL 永续持仓与实际成交；不代表全市场账户全集。</p></div>
+              <span class="chip-soft" id="hlStatus">尚未查询</span>
+            </div>
+            <div class="hl-controls">
+              <label class="hl-input"><span>添加 Hyperliquid 钱包地址</span><input id="hlAddress" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="0x 开头的 42 位钱包地址"></label>
+              <button class="wh-btn is-primary" id="hlAdd" type="button">添加账户</button>
+              <button class="wh-btn" id="hlRefresh" type="button">立即扫描</button>
+            </div>
+            <p class="wh-msg" id="hlMsg" role="status" aria-live="polite">可手动添加钱包；也可尝试从 TraderSpy 返回结果中导入可识别的钱包地址。</p>
+            <div class="hl-stats">
+              <div><span>已跟踪地址</span><b id="hlTracked">0</b></div>
+              <div><span>合格 SOL 巨鲸</span><b id="hlWhales">0</b></div>
+              <div><span>多头名义价值</span><b id="hlLong">—</b></div>
+              <div><span>空头名义价值</span><b id="hlShort">—</b></div>
+            </div>
+            <div class="table-scroll">
+              <table class="wh-table">
+                <thead><tr><th>钱包</th><th>方向</th><th>名义价值</th><th>开仓价</th><th>杠杆</th><th>未实现盈亏</th><th>8h 净变化</th><th>4h 净变化</th><th>2h 净变化</th><th>15m 净变化</th></tr></thead>
+                <tbody id="hlPositions"><tr><td class="empty-cell" colspan="10">添加地址后扫描。</td></tr></tbody>
+              </table>
+            </div>
+            <div class="hl-fills-head"><strong>最近 8 小时 SOL 实际成交</strong><span id="hlFillCount">—</span></div>
+            <div class="table-scroll">
+              <table class="wh-table">
+                <thead><tr><th>时间</th><th>钱包</th><th>方向</th><th>成交数量</th><th>成交价</th><th>成交额</th><th>已实现盈亏</th></tr></thead>
+                <tbody id="hlFills"><tr><td class="empty-cell" colspan="7">等待成交数据。</td></tr></tbody>
+              </table>
+            </div>
+            <p class="panel-footnote">巨鲸门槛为单账户 SOL 永续名义价值严格大于 500,000 USDT。四周期净变化需要至少一条早于对应窗口起点的本地持仓快照；首次扫描会显示“基线不足”，不会伪造历史变化。实际成交按官方 userFillsByTime 返回记录统计，最多受接口单次返回上限影响。</p>
+          </article>
+
           <section class="content">
             <aside class="side">
               <div class="footnote">
@@ -592,7 +626,8 @@
   <script src="js/engine.js?v=20261231p8" defer></script>
   <script src="tech.js?v=20261231p8" defer></script>
   <script src="signals.js?v=20261231p8" defer></script>
-  <script src="app.js?v=20261231p8" defer></script>
+  <script src="app.js?v=20261231b" defer></script>
+  <script src="hyperliquid.js?v=20261231b" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {
