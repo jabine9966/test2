@@ -743,3 +743,8 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 .wh-key-hint a { color: var(--amber); }
 .st-btn.is-primary { background: var(--amber); color: #111; border-color: transparent; }
 .st-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* TraderSpy 状态徽标已迁入设置页 */
+.st-wh-controls .chip-soft[data-state="live"] { color: #9af2d1; background: var(--green-soft); border-color: rgba(14, 203, 129, 0.25); }
+.st-wh-controls .chip-soft[data-state="busy"] { color: #ffd866; background: var(--amber-soft); border-color: rgba(240, 185, 11, 0.25); }
+.st-wh-controls .chip-soft[data-state="error"] { color: #ffb1bb; background: var(--red-soft); border-color: rgba(246, 70, 93, 0.28); }
