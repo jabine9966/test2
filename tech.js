@@ -117,7 +117,7 @@
       state.tech.snap = snap;
       state.tech.loaded = true;
       state.tech.updatedAt = snap.updatedAt || snap.now;
-      if (state.tab === 'technical') renderAll();
+      renderAll();
     }
 
     function reset() {

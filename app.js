@@ -1217,7 +1217,7 @@
     setInterval(() => {
       if (document.hidden) return;
       els.clock.textContent = formatClock(serverNow());
-      if (state.tab === 'technical' && TECH) TECH.onTick();
+      if (TECH) TECH.onTick();
     }, 5000);
     // 切到后台时断开连接，切回来时重新连接（服务端会立即推送完整快照）
     document.addEventListener('visibilitychange', () => {
@@ -1241,10 +1241,12 @@
   }
 
   /* ---------- 页面栏目（选项卡） ---------- */
-  const TABS = ['decision', 'market', 'whales', 'technical'];
+  const TABS = ['decision', 'market', 'whales'];
   function tabFromHash() {
     const m = /^#\/([a-z-]+)/.exec(location.hash || '');
-    return m && TABS.includes(m[1]) ? m[1] : 'decision';
+    let t = m ? m[1] : '';
+    if (t === 'technical') t = 'market';   // 旧链接：技术分析已并入市场数据与决策中心
+    return TABS.includes(t) ? t : 'decision';
   }
   // 市场数据面板在隐藏时画布宽度为 0，切回来时重置缓存键并重画
   function redrawMarketCharts() {
@@ -1259,7 +1261,7 @@
     if (whalesLoaded) return;
     whalesLoaded = true;
     const s = document.createElement('script');
-    s.src = 'whales.js?v=20261229p1';
+    s.src = 'whales.js?v=20261229p3';
     s.async = true;
     document.head.appendChild(s);
   }
@@ -1273,13 +1275,12 @@
       if (panel) panel.hidden = t !== tab;
       if (btn) {
         btn.classList.toggle('is-active', t === tab);
-        btn.setAttribute('aria-selected', t === tab ? 'true' : 'false');
-        btn.tabIndex = t === tab ? 0 : -1;
+        if (t === tab) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
       }
     }
     if (changed && tab === 'market') redrawMarketCharts();
     if (tab === 'whales') ensureWhales();
-    if (tab === 'technical' && TECH) TECH.onShow();
+    if ((tab === 'market' || tab === 'decision') && TECH) TECH.onShow();
     if (changed && !(opts && opts.initial)) window.scrollTo(0, 0);
   }
   function initTabs() {
