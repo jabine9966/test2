@@ -1376,7 +1376,7 @@
     if (whalesLoaded) return;
     whalesLoaded = true;
     const s = document.createElement('script');
-    s.src = 'whales.js?v=20261229p5';
+    s.src = 'whales.js?v=20261229p6';
     s.async = true;
     document.head.appendChild(s);
   }
@@ -1394,7 +1394,7 @@
       }
     }
     if (changed && tab === 'market') redrawMarketCharts();
-    if (tab === 'whales') ensureWhales();
+    if (tab === 'whales' || tab === 'settings') ensureWhales();
     if (tab === 'settings') renderSettings();
     if ((tab === 'market' || tab === 'decision') && TECH) TECH.onShow();
     if (changed && !(opts && opts.initial)) window.scrollTo(0, 0);
@@ -1408,9 +1408,21 @@
   const SETTINGS_KEY = 'solradar.settings.v1';
   const SIGNAL_STORE_KEY = 'solradar.signals.v1';
   const WHALE_SNAP_KEY = 'solradar.whales.snapshot';
-  const WHALE_KEY_STORE = 'solradar.whales.key';
+  const WHALE_PREFS_KEY = 'solradar.whales.prefs';
   const WHALE_QUOTA_STORE = 'solradar.whales.quota';
+  const WHALE_KEY_STORE = 'solradar.whales.key';
+  const CACHE_PREFIX = 'radar-pwa-';
   const OPENABLE_TABS = ['decision', 'market', 'whales'];
+  // 本机数据条目（不含 TraderSpy 密钥，密钥在“数据源与密钥”里单独清除）
+  const DATA_ITEMS = [
+    { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
+    { id: 'snapshot', label: '巨鲸快照', keys: [WHALE_SNAP_KEY] },
+    { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
+    { id: 'settings', label: '显示设置', keys: [SETTINGS_KEY] },
+    { id: 'offline', label: '离线应用文件', cache: true },
+  ];
+  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'offline'];   // “清理缓存与记录”包含的条目
+
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
   }
@@ -1433,6 +1445,59 @@
     try { key = String(JSON.parse(raw) || ''); } catch (e) { key = ''; }
     return key ? '已保存（尾号 ' + key.slice(-6) + '）' : '未保存';
   }
+  function fmtBytes(n) {
+    if (!n) return '无';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+  // localStorage 按 UTF-16 计，每个字符约 2 字节
+  function keysBytes(keys) {
+    let n = 0;
+    for (const k of keys) {
+      let v = null;
+      try { v = localStorage.getItem(k); } catch (e) { v = null; }
+      if (v) n += (k.length + v.length) * 2;
+    }
+    return n;
+  }
+  async function offlineCacheInfo() {
+    if (!('caches' in window)) return null;
+    const names = (await caches.keys()).filter((n) => n.startsWith(CACHE_PREFIX));
+    let files = 0;
+    for (const n of names) files += (await (await caches.open(n)).keys()).length;
+    return { names, files };
+  }
+  function removeKeys(keys) {
+    for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  }
+  async function clearOfflineCaches() {
+    const info = await offlineCacheInfo();
+    if (!info) return;
+    await Promise.all(info.names.map((n) => caches.delete(n)));
+  }
+  async function clearDataItems(items) {
+    for (const it of items) {
+      if (it.cache) await clearOfflineCaches();
+      else removeKeys(it.keys);
+    }
+  }
+  function finishClean(msg) {
+    $('stCacheMsg').textContent = msg;
+    setTimeout(() => location.reload(), 600);   // 刷新后内存中的记录也一并清空
+  }
+  async function renderLocalData() {
+    const box = $('stDataRows');
+    if (!box) return;
+    box.innerHTML = DATA_ITEMS.map((it) => {
+      const size = it.cache ? '计算中…' : fmtBytes(keysBytes(it.keys));
+      return '<div class="st-row"><span>' + it.label + '</span><span class="st-row-end"><b data-size="' + it.id + '">' + size +
+        '</b><button class="st-mini" type="button" data-clear="' + it.id + '">清除</button></span></div>';
+    }).join('');
+    const info = await offlineCacheInfo().catch(() => null);
+    const el = box.querySelector('[data-size="offline"]');
+    if (el) el.textContent = info ? (info.files ? info.files + ' 个文件' : '无') : '不可用';
+  }
   function renderSettings() {
     setSettingsConn(els.connText ? els.connText.textContent : '—');
     $('stKey').textContent = maskedKeyStatus();
@@ -1446,6 +1511,27 @@
     } else {
       storageEl.textContent = '不可用';
     }
+    renderLocalData();
+  }
+  async function clearItem(id) {
+    const item = DATA_ITEMS.find((i) => i.id === id);
+    if (!item) return;
+    const extra = item.cache ? '离线文件删除后，下次离线打开前需要先联网加载一次。' : '';
+    if (!confirm('清除「' + item.label + '」？此操作不可撤销。' + extra)) return;
+    await clearDataItems([item]);
+    finishClean('已清除「' + item.label + '」，正在刷新…');
+  }
+  async function cleanCache() {
+    if (!confirm('清理信号记录、巨鲸快照和离线文件？会保留 TraderSpy 密钥和显示设置。此操作不可撤销。')) return;
+    await clearDataItems(DATA_ITEMS.filter((i) => CACHE_CLEAN_IDS.includes(i.id)));
+    finishClean('已清理缓存与记录，正在刷新…');
+  }
+  async function cleanAll() {
+    const typed = prompt('这会删除 TraderSpy 密钥、显示设置和全部本机数据，且不可撤销。\n请输入“清除”确认：');
+    if (typed !== '清除') { $('stCacheMsg').textContent = '未确认，已取消。'; return; }
+    await clearDataItems(DATA_ITEMS);
+    removeKeys([WHALE_KEY_STORE]);
+    finishClean('已清除全部本机数据，正在刷新…');
   }
   function bindSettings() {
     $('stDefaultTab').addEventListener('change', (ev) => {
@@ -1453,22 +1539,17 @@
       v.defaultTab = ev.target.value;
       writeSettings(v);
     });
-    $('stClearKey').addEventListener('click', () => {
-      const msg = $('stKeyMsg');
-      if (!confirm('清除本机保存的 TraderSpy 密钥？清除后巨鲸页无法读取数据，直到你重新填写。')) return;
-      try { localStorage.removeItem(WHALE_KEY_STORE); localStorage.removeItem(WHALE_QUOTA_STORE); } catch (e) { /* ignore */ }
-      const forget = document.getElementById('whForgetKey');   // 巨鲸页已加载时，同步它的内存状态
-      if (forget && !forget.disabled) forget.click();
-      msg.textContent = '已清除本机密钥。';
-      $('stKey').textContent = maskedKeyStatus();
+    // 保存/清除密钥的按钮在本页：操作后刷新本页的密钥状态
+    for (const id of ['whSaveKey', 'whForgetKey']) {
+      const el = $(id);
+      if (el) el.addEventListener('click', () => setTimeout(renderSettings, 0));
+    }
+    $('stDataRows').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-clear]');
+      if (b) clearItem(b.dataset.clear);
     });
-    $('stClearCache').addEventListener('click', () => {
-      const msg = $('stCacheMsg');
-      if (!confirm('清除本机的信号记录和巨鲸快照？不会删除 TraderSpy 密钥和设置。页面将刷新。')) return;
-      try { localStorage.removeItem(SIGNAL_STORE_KEY); localStorage.removeItem(WHALE_SNAP_KEY); } catch (e) { /* ignore */ }
-      msg.textContent = '已清除，正在刷新…';
-      setTimeout(() => location.reload(), 600);
-    });
+    $('stCleanCache').addEventListener('click', cleanCache);
+    $('stCleanAll').addEventListener('click', cleanAll);
   }
 
   /* ---------- 事件 ---------- */

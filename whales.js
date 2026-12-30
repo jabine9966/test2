@@ -221,13 +221,15 @@
   function setMsg(text, kind) {
     E.msg.textContent = text || '';
     E.msg.dataset.kind = kind || '';
+    const mirror = $('stKeyMsg');   // 密钥已搬到设置页，提示同步显示在那里
+    if (mirror) mirror.textContent = text || '';
   }
 
   async function refresh(manual) {
     if (state.busy) return;
     resetDaily();
     if (!state.key) {
-      setMsg('请先填入 TraderSpy API 密钥。', 'warn');
+      setMsg('请先到「设置」页填入 TraderSpy 密钥。', 'warn');
       E.setup.hidden = false;
       if (manual) E.keyInput.focus();
       return;
@@ -273,7 +275,7 @@
     const prev = state.snap || {};
     const fresh = Object.keys(got).length > 0;
     if (state.authFail) {
-      setMsg('TraderSpy 密钥无效或已失效。请到 traderspy.app/api 重新生成，或清除后重新填入。', 'error');
+      setMsg('TraderSpy 密钥无效或已失效。请到 traderspy.app/api 重新生成，然后在「设置」页替换密钥。', 'error');
       E.setup.hidden = false;
     } else if (fresh) {
       state.snap = {
@@ -325,7 +327,7 @@
     if (!m || typeof m !== 'object') {
       setVal(E.totalPos, '—'); setVal(E.openPos, '—'); setVal(E.closed, '—');
       setVal(E.pnl, '—'); setVal(E.avgRoi, '—'); setVal(E.winRate, '—');
-      E.exchanges.innerHTML = '<span class="wh-hint">尚无数据。填入密钥后点击「立即刷新」。</span>';
+      E.exchanges.innerHTML = '<span class="wh-hint">尚无数据。在「设置」页填入密钥后点击「立即刷新」。</span>';
       return;
     }
     setVal(E.totalPos, fmtInt(m.totalPositions));
@@ -371,7 +373,7 @@
     const leaders = e && Array.isArray(e.leaders) ? e.leaders : [];
     if (!leaders.length) {
       E.eliteChip.textContent = '等待数据';
-      E.eliteBody.innerHTML = '<tr><td class="empty-cell" colspan="7">尚无数据。填入密钥后点击「立即刷新」。</td></tr>';
+      E.eliteBody.innerHTML = '<tr><td class="empty-cell" colspan="7">尚无数据。在「设置」页填入密钥后点击「立即刷新」。</td></tr>';
       return;
     }
     const rows = leaders.slice(0, 10).map(normalizeLeader);
@@ -422,7 +424,7 @@
     const raw = pos && Array.isArray(pos.data) ? pos.data : [];
     if (!raw.length) {
       E.posChip.textContent = '等待数据';
-      E.posBody.innerHTML = '<tr><td class="empty-cell" colspan="10">尚无数据。填入密钥后点击「立即刷新」。</td></tr>';
+      E.posBody.innerHTML = '<tr><td class="empty-cell" colspan="10">尚无数据。在「设置」页填入密钥后点击「立即刷新」。</td></tr>';
       return;
     }
     const rows = raw.map(normalizePosition).filter((r) => r.side === 'LONG' || r.side === 'SHORT' || has(r.notional));

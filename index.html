@@ -444,9 +444,18 @@
               <div class="st-row"><span>Binance 行情</span><b id="stBinance">—</b></div>
               <div class="st-row"><span>TraderSpy 密钥</span><b id="stKey">未保存</b></div>
             </div>
+            <div class="wh-setup" id="whSetup">
+                <label class="wh-field">
+                  <span>TraderSpy 接口密钥</span>
+                  <input id="whKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="tspy_…（在 traderspy.app/api 里复制）">
+                </label>
+                <div class="wh-setup-actions">
+                  <button class="wh-btn is-primary" id="whSaveKey" type="button">保存并连接</button>
+                  <a class="wh-link" href="https://traderspy.app/api" target="_blank" rel="noopener noreferrer">打开 traderspy.app/api ↗</a>
+                </div>
+              </div>
             <div class="st-actions">
-              <a class="st-btn" href="#/whales">去巨鲸页填写密钥</a>
-              <button class="st-btn is-danger" id="stClearKey" type="button">清除密钥</button>
+              <button class="st-btn is-danger" id="whForgetKey" type="button">清除密钥</button>
             </div>
             <p class="st-msg" id="stKeyMsg" aria-live="polite"></p>
           </article>
@@ -461,13 +470,15 @@
             </label>
           </article>
           <article class="panel st-card">
-            <div class="panel-head"><div><span class="kicker">THIS DEVICE</span><h2>本机数据</h2><p>信号记录和巨鲸快照都只保存在这台设备上。</p></div></div>
+            <div class="panel-head"><div><span class="kicker">THIS DEVICE</span><h2>本机数据</h2><p>信号记录、巨鲸快照、偏好和离线文件都只保存在这台设备上。可以在这里查看占用，并手动清理。</p></div></div>
             <div class="st-rows">
-              <div class="st-row"><span>版本</span><b>radar-pwa-20261229f</b></div>
-              <div class="st-row"><span>本站占用</span><b id="stStorage">计算中…</b></div>
+              <div class="st-row"><span>版本</span><b>radar-pwa-20261229g</b></div>
+              <div class="st-row"><span>本站占用（浏览器估算）</span><b id="stStorage">计算中…</b></div>
             </div>
+            <div class="st-rows" id="stDataRows"></div>
             <div class="st-actions">
-              <button class="st-btn" id="stClearCache" type="button">清除信号记录与巨鲸快照</button>
+              <button class="st-btn" id="stCleanCache" type="button">清理缓存与记录</button>
+              <button class="st-btn is-danger" id="stCleanAll" type="button">清除全部本机数据</button>
             </div>
             <p class="st-msg" id="stCacheMsg" aria-live="polite"></p>
           </article>
@@ -481,17 +492,7 @@
               <span class="chip-soft" id="whConnBadge">未连接</span>
             </div>
 
-            <div class="wh-setup" id="whSetup">
-              <label class="wh-field">
-                <span>TraderSpy 接口密钥</span>
-                <input id="whKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="tspy_…（在 traderspy.app/api 里复制）">
-              </label>
-              <div class="wh-setup-actions">
-                <button class="wh-btn is-primary" id="whSaveKey" type="button">保存并连接</button>
-                <a class="wh-link" href="https://traderspy.app/api" target="_blank" rel="noopener noreferrer">打开 traderspy.app/api ↗</a>
-              </div>
-            </div>
-
+            <p class="st-msg wh-key-hint">密钥在「设置」页填写。<a href="#/settings">去设置 →</a></p>
             <div class="wh-controls">
               <div class="wh-ctrl"><span>今日剩余</span><b id="whRemaining">—</b><span>/</span><b id="whLimit">300</b><span>次</span></div>
               <div class="wh-ctrl"><span>每次刷新</span><b>3 次</b></div>
@@ -506,8 +507,7 @@
               <div class="wh-ctrl"><span>上次更新</span><b id="whUpdated">—</b></div>
               <div class="wh-ctrl wh-ctrl-actions">
                 <button class="wh-btn is-primary" id="whRefresh" type="button">立即刷新</button>
-                <button class="wh-btn" id="whForgetKey" type="button">清除密钥</button>
-              </div>
+                              </div>
             </div>
             <p class="wh-msg" id="whMsg" role="status" aria-live="polite"></p>
           </article>
@@ -598,10 +598,10 @@
     </a>
   </nav>
 
-  <script src="js/engine.js?v=20261229p6" defer></script>
-  <script src="tech.js?v=20261229p6" defer></script>
-  <script src="signals.js?v=20261229p6" defer></script>
-  <script src="app.js?v=20261229p6" defer></script>
+  <script src="js/engine.js?v=20261229p7" defer></script>
+  <script src="tech.js?v=20261229p7" defer></script>
+  <script src="signals.js?v=20261229p7" defer></script>
+  <script src="app.js?v=20261229p7" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {
