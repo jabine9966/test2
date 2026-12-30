@@ -1501,6 +1501,8 @@
   function renderSettings() {
     setSettingsConn(els.connText ? els.connText.textContent : '—');
     $('stKey').textContent = maskedKeyStatus();
+    $('stCurVer').textContent = APP_VERSION;
+    showUpdateResultOnce();
     $('stDefaultTab').value = readDefaultTab();
     const storageEl = $('stStorage');
     if (navigator.storage && navigator.storage.estimate) {
@@ -1533,6 +1535,96 @@
     removeKeys([WHALE_KEY_STORE]);
     finishClean('已清除全部本机数据，正在刷新…');
   }
+  /* ---------- 版本更新 ---------- */
+  const APP_VERSION = '20261229h';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const VERSION_FILE = 'version.json';
+  let remoteVersion = null;
+
+  // Service Worker 的作用域就是站点根目录，比 location 更可靠（地址没有结尾斜杠也不会拼错）
+  async function siteBase() {
+    if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.scope) return reg.scope;
+      } catch (e) { /* 忽略，退回到当前页面地址 */ }
+    }
+    return new URL('./', location.href).href;
+  }
+  async function checkForUpdate() {
+    const msg = $('stUpdateMsg');
+    const btn = $('stCheckUpdate');
+    btn.disabled = true;
+    msg.textContent = '正在检查…';
+    try {
+      const base = await siteBase();
+      const res = await fetch(new URL(VERSION_FILE + '?ts=' + Date.now(), base).href, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || typeof data.version !== 'string' || !data.version) throw new Error('版本文件格式不对');
+      remoteVersion = data.version;
+      $('stNewVer').textContent = remoteVersion;
+      if (remoteVersion === APP_VERSION) {
+        msg.textContent = '已是最新版本。';
+        $('stApplyUpdate').disabled = true;
+      } else {
+        msg.textContent = '发现新版本 ' + remoteVersion + '，可以更新。';
+        $('stApplyUpdate').disabled = false;
+      }
+    } catch (e) {
+      remoteVersion = null;
+      $('stNewVer').textContent = '获取失败';
+      $('stApplyUpdate').disabled = true;
+      msg.textContent = (navigator.onLine === false)
+        ? '当前离线，无法检查更新。'
+        : '无法获取网站版本信息（' + e.message + '）。请确认网站已经发布。';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  // 等待新的 Service Worker 接管页面（它会 skipWaiting + claim）；超时则直接刷新
+  function waitForNewWorker(reg) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 20000);
+      navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve(true); }, { once: true });
+      reg.update().then(() => {
+        // 没有新的 sw.js 时不会有 controllerchange，直接刷新即可
+        if (!reg.installing && !reg.waiting) { clearTimeout(timer); resolve(true); }
+      }).catch(() => { clearTimeout(timer); resolve(false); });
+    });
+  }
+  async function applyUpdate() {
+    if (!remoteVersion || remoteVersion === APP_VERSION) return;
+    if (!confirm('更新到 ' + remoteVersion + '？\n程序文件会重新下载；密钥、设置和本机记录都会保留。页面将刷新。')) return;
+    const msg = $('stUpdateMsg');
+    $('stApplyUpdate').disabled = true;
+    $('stCheckUpdate').disabled = true;
+    msg.textContent = '正在下载新版本…';
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await waitForNewWorker(reg);
+      }
+      writeSettings(Object.assign(readSettings(), { updatingTo: remoteVersion }));
+      msg.textContent = '正在刷新…';
+      setTimeout(() => location.reload(), 300);
+    } catch (e) {
+      msg.textContent = '更新失败：' + e.message;
+      $('stCheckUpdate').disabled = false;
+      $('stApplyUpdate').disabled = false;
+    }
+  }
+  // 刷新之后显示一次更新结果
+  function showUpdateResultOnce() {
+    const s = readSettings();
+    if (!s.updatingTo) return;
+    const target = s.updatingTo;
+    delete s.updatingTo;
+    writeSettings(s);
+    $('stUpdateMsg').textContent = target === APP_VERSION
+      ? '已更新到 ' + APP_VERSION + '。'
+      : '网站版本是 ' + target + '，本机仍为 ' + APP_VERSION + '。网站可能还在发布中，稍后再检查。';
+  }
+
   function bindSettings() {
     $('stDefaultTab').addEventListener('change', (ev) => {
       const v = readSettings();
@@ -1548,6 +1640,8 @@
       const b = ev.target.closest('[data-clear]');
       if (b) clearItem(b.dataset.clear);
     });
+    $('stCheckUpdate').addEventListener('click', checkForUpdate);
+    $('stApplyUpdate').addEventListener('click', applyUpdate);
     $('stCleanCache').addEventListener('click', cleanCache);
     $('stCleanAll').addEventListener('click', cleanAll);
   }

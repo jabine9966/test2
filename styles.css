@@ -741,3 +741,5 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 .st-card .wh-setup { border-radius: 12px; }
 .wh-key-hint { margin: 0; }
 .wh-key-hint a { color: var(--amber); }
+.st-btn.is-primary { background: var(--amber); color: #111; border-color: transparent; }
+.st-btn:disabled { opacity: 0.45; cursor: not-allowed; }

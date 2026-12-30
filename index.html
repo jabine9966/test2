@@ -470,10 +470,21 @@
             </label>
           </article>
           <article class="panel st-card">
+            <div class="panel-head"><div><span class="kicker">UPDATE</span><h2>版本更新</h2><p>从网站（GitHub Pages）获取最新版本。只替换程序文件，不会删除密钥、设置和本机记录。</p></div></div>
+            <div class="st-rows">
+              <div class="st-row"><span>当前版本</span><b id="stCurVer">—</b></div>
+              <div class="st-row"><span>网站最新版本</span><b id="stNewVer">未检查</b></div>
+            </div>
+            <div class="st-actions">
+              <button class="st-btn is-primary" id="stCheckUpdate" type="button">检查更新</button>
+              <button class="st-btn" id="stApplyUpdate" type="button" disabled>更新到最新版本</button>
+            </div>
+            <p class="st-msg" id="stUpdateMsg" aria-live="polite"></p>
+          </article>
+          <article class="panel st-card">
             <div class="panel-head"><div><span class="kicker">THIS DEVICE</span><h2>本机数据</h2><p>信号记录、巨鲸快照、偏好和离线文件都只保存在这台设备上。可以在这里查看占用，并手动清理。</p></div></div>
             <div class="st-rows">
-              <div class="st-row"><span>版本</span><b>radar-pwa-20261229g</b></div>
-              <div class="st-row"><span>本站占用（浏览器估算）</span><b id="stStorage">计算中…</b></div>
+                            <div class="st-row"><span>本站占用（浏览器估算）</span><b id="stStorage">计算中…</b></div>
             </div>
             <div class="st-rows" id="stDataRows"></div>
             <div class="st-actions">

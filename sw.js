@@ -3,7 +3,7 @@
  * 行情数据由页面直接请求 Binance，属于跨域请求，这里不拦截、不缓存，保证数据始终是实时的。
  * 发布新版本时修改 CACHE 名称，旧缓存会在激活时自动清理。
  */
-const CACHE = 'radar-pwa-20261229g';
+const CACHE = 'radar-pwa-20261229h';
 const SHELL = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))   // 绕过 HTTP 缓存，拿到服务器上的最新文件
       .then(() => self.skipWaiting())
   );
 });
@@ -50,7 +50,7 @@ async function networkFirst(req) {
   const key = new URL(req.url);
   key.search = '';                                    // 忽略 ?v= 版本参数
   try {
-    const res = await fetch(req);
+    const res = await fetch(req, { cache: 'no-cache' });   // 每次向服务器确认，避免 Pages 的 HTTP 缓存返回旧文件
     if (res.ok) cache.put(key.href, res.clone());
     return res;
   } catch (err) {
