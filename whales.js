@@ -427,7 +427,7 @@
       E.posBody.innerHTML = '<tr><td class="empty-cell" colspan="10">尚无数据。在「设置」页填入密钥后点击「立即刷新」。</td></tr>';
       return;
     }
-    const rows = raw.map(normalizePosition).filter((r) => (r.side === 'LONG' || r.side === 'SHORT') && has(r.notional) && r.notional > 500000);
+    const rows = raw.filter((p) => { const symbol = String(p.symbol || p.coin || p.market || 'SOL').toUpperCase(); return symbol === 'SOL' || symbol === 'SOLUSDT'; }).map(normalizePosition).filter((r) => (r.side === 'LONG' || r.side === 'SHORT') && has(r.notional) && r.notional > 500000);
     rows.sort((a, b) => (b.notional || 0) - (a.notional || 0));
     let longNotional = 0, shortNotional = 0;
     for (const r of rows) {
