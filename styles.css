@@ -748,3 +748,18 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 .st-wh-controls .chip-soft[data-state="live"] { color: #9af2d1; background: var(--green-soft); border-color: rgba(14, 203, 129, 0.25); }
 .st-wh-controls .chip-soft[data-state="busy"] { color: #ffd866; background: var(--amber-soft); border-color: rgba(240, 185, 11, 0.25); }
 .st-wh-controls .chip-soft[data-state="error"] { color: #ffb1bb; background: var(--red-soft); border-color: rgba(246, 70, 93, 0.28); }
+
+
+/* ---------- Hyperliquid 账户级监控 ---------- */
+.hl-panel { margin-top: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hl-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.hl-input { display: flex; flex: 1 1 300px; flex-direction: column; gap: 5px; color: var(--muted); font-size: 11.5px; }
+.hl-input input { min-height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; background: #0a1019; color: var(--text); font: inherit; }
+.hl-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.hl-stats > div { padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.026); min-width: 0; }
+.hl-stats span { display:block; font-size:10px; color:var(--faint); }
+.hl-stats b { display:block; margin-top:3px; font:600 13px var(--mono); color:var(--text); overflow-wrap:anywhere; }
+.hl-fills-head { display:flex; justify-content:space-between; gap:10px; align-items:center; font-size:12px; color:var(--text); }
+.hl-fills-head span { color:var(--muted); font-size:11px; }
+.hl-panel .wh-table td { max-width: 180px; overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:600px){.hl-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.hl-panel{padding:14px 12px;}}
