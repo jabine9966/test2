@@ -9,12 +9,11 @@
     quota: 'solradar.whales.quota',
     snap: 'solradar.whales.snapshot',
   };
-  const CALLS_PER_REFRESH = 3; // 汇总 + 精英榜 + SOL 持仓
+  const CALLS_PER_REFRESH = 2; // 仅聪明钱总览 + 精英榜
   const AUTO_RESERVE_RATIO = 0.2; // 自动刷新至少保留 20% 的每日额度
   const AUTOS = [0, 15, 30, 60, 120];
   const DEFAULT_LIMIT = 300; // 免费版每天 300 次，实际以接口返回的 X-RateLimit-Limit 为准
   const RATE_FAST_MS = 30 * 1000; // 同一轮刷新内遇到每分钟频率限制时的等待
-  const MAX_POS_ROWS = 25;
   const SOURCE_LABEL = { binance: 'Binance', hyperliquid: 'Hyperliquid', bybit: 'Bybit', okx: 'OKX', all: '全部' };
 
   const $ = (id) => document.getElementById(id);
@@ -27,7 +26,6 @@
     remaining: $('whRemaining'), limit: $('whLimit'), updated: $('whUpdated'), refresh: $('whRefresh'), forget: $('whForgetKey'), msg: $('whMsg'),
     totalPos: $('whTotalPos'), openPos: $('whOpenPos'), closed: $('whClosed'), pnl: $('whPnl'), avgRoi: $('whAvgRoi'), winRate: $('whWinRate'),
     exchanges: $('whExchanges'), eliteBody: $('whEliteBody'), eliteChip: $('whEliteChip'),
-    posBody: $('whPosBody'), posChip: $('whPosChip'),
   };
 
   /* ---------- 本机存储 ---------- */
@@ -215,7 +213,6 @@
   const JOBS = [
     ['market', '/smart-money/stats?source=all&period=24h', 0],
     ['elite', '/smart-money/traders/elite', 0],
-    ['positions', '/smart-money/positions?symbol=SOL&status=open&source=all&limit=50', 0],
   ];
 
   function setMsg(text, kind) {
@@ -282,7 +279,6 @@
         ts: Date.now(),
         market: got.market || prev.market || null,
         elite: got.elite || prev.elite || null,
-        positions: got.positions || prev.positions || null,
         partial: errs.length > 0,
       };
       writeStore(STORE.snap, state.snap);
@@ -291,7 +287,7 @@
     if (fresh && errs.length) {
       setMsg(`已更新，但有部分数据没取到：${errs[0]}（今日剩余 ${state.quota.remaining} 次）`, 'warn');
     } else if (fresh) {
-      setMsg(`已更新：聪明钱总览、精英榜、SOL 巨鲸持仓。本次用 ${CALLS_PER_REFRESH} 次，今日剩余 ${state.quota.remaining}/${state.quota.limit} 次。`, 'ok');
+      setMsg(`已更新：聪明钱总览、精英榜。本次用 ${CALLS_PER_REFRESH} 次，今日剩余 ${state.quota.remaining}/${state.quota.limit} 次。`, 'ok');
     } else if (errs.length) {
       setMsg(errs[0], 'error');
     }
@@ -389,77 +385,10 @@
       </tr>`).join('');
   }
 
-  function notionalOf(p) {
-    if (has(p.notional)) return Math.abs(Number(p.notional));
-    const px = has(p.markPrice) ? Number(p.markPrice) : (has(p.entryPrice) ? Number(p.entryPrice) : 0);
-    return has(p.size) ? Math.abs(Number(p.size) * px) : null;
-  }
-  // 持仓接口对未平仓行不给 roi，用 未实现盈亏 ÷ 保证金 估算
-  function estRoi(p) {
-    if (has(p.roi)) return Number(p.roi);
-    const size = Number(p.size), entry = Number(p.entryPrice), lev = Number(p.leverage), upnl = Number(p.unrealizedPnl);
-    if (!(size > 0) || !(entry > 0) || !(lev > 0) || !Number.isFinite(upnl)) return null;
-    return (upnl / ((size * entry) / lev)) * 100;
-  }
-
-  function normalizePosition(p) {
-    const side = String(pick(p.side, '')).toUpperCase();
-    return {
-      trader: String(pick(p.traderName, p.topTraderId, '—')),
-      url: String(pick(p.traderUrl, '')),
-      source: pick(p.source, ''),
-      side,
-      notional: notionalOf(p),
-      entry: p.entryPrice,
-      mark: p.markPrice,
-      lev: p.leverage,
-      upnl: p.unrealizedPnl,
-      roi: estRoi(p),
-      open: toMs(p.openTime),
-    };
-  }
-
-  function renderPositions() {
-    const pos = state.snap && state.snap.positions;
-    const raw = pos && Array.isArray(pos.data) ? pos.data : [];
-    if (!raw.length) {
-      E.posChip.textContent = '等待数据';
-      E.posBody.innerHTML = '<tr><td class="empty-cell" colspan="10">尚无数据。在「设置」页填入密钥后点击「立即刷新」。</td></tr>';
-      return;
-    }
-    const rows = raw.filter((p) => { const symbol = String(p.symbol || p.coin || p.market || 'SOL').toUpperCase(); return symbol === 'SOL' || symbol === 'SOLUSDT'; }).map(normalizePosition).filter((r) => (r.side === 'LONG' || r.side === 'SHORT') && has(r.notional) && r.notional > 500000);
-    rows.sort((a, b) => (b.notional || 0) - (a.notional || 0));
-    let longNotional = 0, shortNotional = 0;
-    for (const r of rows) {
-      if (!has(r.notional)) continue;
-      if (r.side === 'SHORT') shortNotional += r.notional; else longNotional += r.notional;
-    }
-    const total = pos && pos.pagination && has(pos.pagination.total) ? Number(pos.pagination.total) : rows.length;
-    E.posChip.textContent = `显示 ${rows.length} 条（共 ${total} 条）· 多头 ${fmtCompact(longNotional)} · 空头 ${fmtCompact(shortNotional)}`;
-    const shown = rows.slice(0, MAX_POS_ROWS);
-    E.posBody.innerHTML = shown.map((r) => {
-      const sideCls = r.side === 'LONG' ? 'is-long' : (r.side === 'SHORT' ? 'is-short' : '');
-      const sideText = r.side === 'LONG' ? '做多' : (r.side === 'SHORT' ? '做空' : '—');
-      return `<tr>
-        <td class="wh-trader-cell">${linkOut(r.url, shorten(r.trader, 16))}</td>
-        <td>${esc(sourceLabel(r.source))}</td>
-        <td><span class="wh-side ${sideCls}">${sideText}</span></td>
-        <td class="mono">${esc(fmtCompact(r.notional))}</td>
-        <td class="mono">${esc(fmtPrice(r.entry))}</td>
-        <td class="mono">${esc(fmtPrice(r.mark))}</td>
-        <td class="mono">${has(r.lev) ? `${Number(r.lev).toFixed(Number(r.lev) % 1 === 0 ? 0 : 1)}x` : '—'}</td>
-        <td class="${posClass(r.upnl)}">${esc(fmtCompact(r.upnl, true))}</td>
-        <td class="${posClass(r.roi)}">${esc(fmtPct(r.roi, true))}</td>
-        <td class="mono">${esc(fmtTime(r.open))}</td>
-      </tr>`;
-    }).join('');
-  }
-
   function renderAll() {
     renderControls();
     renderOverview();
     renderElite();
-    renderPositions();
     // 通知交易信号引擎：巨鲸快照可能变了
     try { window.dispatchEvent(new CustomEvent('radar:whales')); } catch (e) { /* 忽略 */ }
   }
