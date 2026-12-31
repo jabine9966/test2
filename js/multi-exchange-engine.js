@@ -20,7 +20,7 @@
   const state = {
     active: false, timers: [], trades: [], seen: new Set(), oi: [],
     latest: { sources: {}, oi: null, funding: null, ratio: null },
-    contract: { ctVal: 1, ctValCcy: 'SOL' }, startedAt: 0, lastOiBucket: 0,
+    contract: { ctVal: 1, ctValCcy: 'SOL', ready: false }, startedAt: 0, lastOiBucket: 0,
     failures: {}, lastRender: 0
   };
   const n = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
@@ -58,7 +58,7 @@
     const d = await json(CFG.okx + '/public/instruments?instType=SWAP&instId=' + CFG.okxId);
     const row = d.data && d.data[0];
     if (!row) throw new Error('OKX contract metadata missing');
-    state.contract = { ctVal: n(row.ctVal), ctValCcy: row.ctValCcy || '' };
+    state.contract = { ctVal: n(row.ctVal), ctValCcy: row.ctValCcy || '', ready: true };
     if (!(state.contract.ctVal > 0)) throw new Error('Invalid OKX contract multiplier');
     markSource('okxMeta', true);
   }
@@ -76,7 +76,7 @@
     markSource('bybitTrades', true);
   }
   async function pollOkxTrades() {
-    if (!(state.contract.ctVal > 0)) await loadOkxContract();
+    if (!state.contract.ready || !(state.contract.ctVal > 0)) await loadOkxContract();
     const d = await json(CFG.okx + '/market/trades?instId=' + CFG.okxId + '&limit=500');
     if (!Array.isArray(d.data)) throw new Error('Invalid OKX trades');
     d.data.forEach(x => {
@@ -149,14 +149,14 @@
     const h = results[0].status === 'fulfilled' ? results[0].value : null;
     if (h && h[0] && h[1]) {
       const i = h[0].universe.findIndex(x => x.name === 'SOL');
-      if (i >= 0 && h[1][i]) rates.push({ venue:'Hyperliquid', rate:n(h[1][i].funding), oi: state.latest.oi ? state.latest.oi.usd / 3 : 0 });
+      if (i >= 0 && h[1][i]) rates.push({ venue:'Hyperliquid', rate:n(h[1][i].funding) });
       markSource('hyperliquidFunding', i >= 0, i >= 0 ? '' : 'SOL funding unavailable');
     } else markSource('hyperliquidFunding', false, results[0].reason || 'Invalid payload');
     const b = results[1].status === 'fulfilled' ? results[1].value.result?.list?.[0] : null;
-    if (b && b.fundingRate != null) { rates.push({venue:'Bybit',rate:n(b.fundingRate),oi:0}); markSource('bybitFunding',true); }
+    if (b && b.fundingRate != null) { rates.push({venue:'Bybit',rate:n(b.fundingRate)}); markSource('bybitFunding',true); }
     else markSource('bybitFunding',false,results[1].reason || 'Funding unavailable');
     const o = results[2].status === 'fulfilled' ? results[2].value.data?.[0] : null;
-    if (o && o.fundingRate != null) { rates.push({venue:'OKX',rate:n(o.fundingRate),oi:0}); markSource('okxFunding',true); }
+    if (o && o.fundingRate != null) { rates.push({venue:'OKX',rate:n(o.fundingRate)}); markSource('okxFunding',true); }
     else markSource('okxFunding',false,results[2].reason || 'Funding unavailable');
     // 不伪装为精确 OI 加权：各交易所 OI 独立取得；综合值仅对可用来源等权平均。
     state.latest.funding = { rates, average: rates.length ? rates.reduce((s,x)=>s+x.rate,0)/rates.length : null, updatedAt: Date.now() };
@@ -211,14 +211,14 @@
     const now=Date.now(),a=aggregate(now),oi=state.latest.oi;
     const set=(id,v)=>{const e=qs(id);if(e)e.textContent=v;};
     set('mxUpdated', '已接入 '+Object.values(state.latest.sources).filter(x=>x.ok).length+' 项 · '+(state.startedAt?new Date(state.startedAt).toLocaleTimeString('zh-CN',{hour12:false}):'—'));
-    set('mxOiValue',oi?money(oi.usd):'—');set('mxOiCoins',oi?fmt(oi.coins)+' SOL':'—');
+    set('mxOiValue',oi?money(oi.usd):'等待三家数据齐全');set('mxOiCoins',oi?fmt(oi.coins)+' SOL':'—');
     const pct=(a,b)=>b>0?(a/b-1)*100:null;
     const old1=state.oi.find(x=>x.t<=now-3600000),old2=state.oi[0];
     set('mxOi1h',oi&&old1?((pct(oi.usd,old1.usd)>0?'+':'')+pct(oi.usd,old1.usd).toFixed(2)+'%'):'样本累积中');
     set('mxOi2h',oi&&old2&&now-old2.t>=100*60*1000?((pct(oi.usd,old2.usd)>0?'+':'')+pct(oi.usd,old2.usd).toFixed(2)+'%'):'尚未覆盖完整 2 小时');
     const oiSeries=state.oi.map(x=>x.usd);
     const oic=qs('mxOiChart');if(oic)oic.innerHTML=lineSvg(oiSeries,'#b48cff');
-    set('mxOiCoverage',state.oi.length+' 个采样点 · 5 分钟采样；各交易所实时采样后求和');
+    set('mxOiCoverage',state.oi.length+' 个采样点 · 5 分钟采样；仅在三家 OI 数据齐全时计入综合值');
     set('mxCvdValue',money(a.cvd));set('mxCvd5',money(a.windows['5m']));set('mxCvd15',money(a.windows['15m']));set('mxCvd60',money(a.windows['1h']));
     const cv=qs('mxCvdChart');if(cv)cv.innerHTML=lineSvg(a.series.map(x=>x.cvd),'#d2dbe7');
     const bars=qs('mxCvdBars');if(bars){const m=Math.max(1,...a.series.map(x=>Math.abs(x.delta)));bars.innerHTML=a.series.map(x=>'<i style="height:'+Math.max(2,Math.abs(x.delta)/m*54)+'px;background:'+(x.delta>=0?'#0ecb81':'#f6465d')+'"></i>').join('');}
@@ -231,7 +231,7 @@
     set('mxTakerRatio',total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'—');
     const r=state.latest.ratio;set('mxBybitRatio',r?(r.ratio.toFixed(3)+'（多/空）'):'Bybit 数据等待中');
     set('mxLongShare',r?(r.long*100).toFixed(1)+'%':'—');set('mxShortShare',r?(r.short*100).toFixed(1)+'%':'—');
-    const f=state.latest.funding;set('mxFundingAvg',f&&f.average!=null?(f.average*100).toFixed(4)+'%':'—');
+    const f=state.latest.funding;set('mxFundingAvg',f&&f.rates.length?'分别列示':'—');
     set('mxFundingRows',f&&f.rates.length?f.rates.map(x=>x.venue+' '+(x.rate*100).toFixed(4)+'%').join(' · '):'等待资金费率数据');
     set('mxTradeCoverage',state.startedAt?'成交样本自 '+new Date(state.startedAt).toLocaleTimeString('zh-CN',{hour12:false})+' 开始累积；不补造启动前成交':'等待启动');
     set('mxSourceStatus',Object.entries(state.latest.sources).map(([k,v])=>k+':'+(v.ok?'正常':'异常')).join(' · ')||'正在连接');
