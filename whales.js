@@ -261,7 +261,7 @@
             throw e;
           }
         }
-        await sleep(150); // 免费版每分钟最多 10 次，3 次请求之间稍作间隔
+        await sleep(150); // 免费版每分钟最多 10 次，两次请求之间稍作间隔
       }
     } catch (e) {
       errs.push(e && e.message ? e.message : String(e));
