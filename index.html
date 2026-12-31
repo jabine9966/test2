@@ -573,6 +573,8 @@
                 <tbody id="hlFills"><tr><td class="empty-cell" colspan="7">等待成交数据。</td></tr></tbody>
               </table>
             </div>
+            <div class="hl-trade-chart-head"><strong>最近 2 小时实时交易统计</strong><span id="hlTradeChartMeta">等待成交数据</span></div>
+            <div id="hlTradeChart" class="hl-trade-chart"><p class="cvd-empty">等待可识别的 SOL 实际成交。</p></div>
             <p class="panel-footnote">巨鲸门槛为单账户 SOL 永续名义价值严格大于 500,000 USDT，按名义价值排序，只追踪前 30 名。排行榜为公开候选地址池，并非全市场完整账户名单；完整筛选需要逐个查询候选账户，首次扫描可能持续数小时，页面关闭后会保存进度并在下次打开时续扫。前30持仓目标每 30 秒校验，成交每 2 分钟增量查询；四周期净敞口变化由本机快照计算，首次接入需要积累基线。</p>
           </article>
 
@@ -616,7 +618,7 @@
   <script src="tech.js?v=20261231p8" defer></script>
   <script src="signals.js?v=20261231p8" defer></script>
   <script src="app.js?v=20261231e" defer></script>
-  <script src="hyperliquid.js?v=20261231e" defer></script>
+  <script src="hyperliquid.js?v=20261231f" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {
