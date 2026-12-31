@@ -141,12 +141,76 @@
     const base = history.filter(x => x.ts <= now - ms).slice(-1)[0];
     return base ? current - Number(base.signedNotional || 0) : null;
   }
+  function fillAction(rawDir, side) {
+    const raw = String(rawDir || '').trim();
+    const key = raw.toLowerCase().replace(/[_-]+/g,' ').replace(/\\s+/g,' ');
+    const known = {
+      'open long':{key:'openLong',label:'开多'},
+      'close long':{key:'closeLong',label:'平多'},
+      'open short':{key:'openShort',label:'开空'},
+      'close short':{key:'closeShort',label:'平空'},
+      'long > short':{key:'',label:'多转空'},
+      'short > long':{key:'',label:'空转多'}
+    };
+    if (known[key]) return known[key];
+    if (/liquidat|liquidation/i.test(raw)) return {key:'',label:'强平'};
+    if (key === 'buy' || (!raw && side === 'B')) return {key:'',label:'买入（开平未识别）'};
+    if (key === 'sell' || (!raw && side === 'A')) return {key:'',label:'卖出（开平未识别）'};
+    return {key:'',label:raw || '未知操作'};
+  }
   function normalizeFill(address, fill) {
+    const action = fillAction(fill.dir,fill.side);
     return {
       id:String(fill.tid || fill.hash || [fill.time,fill.coin,fill.dir,fill.sz,fill.px,fill.oid].join('|')),
-      address, time:Number(fill.time || 0), dir:fill.dir || (fill.side === 'B' ? '买入' : '卖出'),
+      address, time:Number(fill.time || 0), dir:action.label, action:action.key,
       sz:Math.abs(Number(fill.sz || 0)), px:Number(fill.px || 0), closedPnl:Number(fill.closedPnl || 0)
     };
+  }
+  function renderTradeChart(fills, now) {
+    const chart = $('hlTradeChart');
+    if (!chart) return;
+    const bucketMs = 5 * 60 * 1000;
+    const count = 24;
+    const end = Math.floor(now / bucketMs) * bucketMs;
+    const start = end - (count - 1) * bucketMs;
+    const series = [
+      {key:'openLong',label:'开多',className:'hl-line-open-long'},
+      {key:'openShort',label:'开空',className:'hl-line-open-short'},
+      {key:'closeLong',label:'平多',className:'hl-line-close-long'},
+      {key:'closeShort',label:'平空',className:'hl-line-close-short'}
+    ];
+    const points = Object.fromEntries(series.map(s => [s.key,Array(count).fill(0)]));
+    fills.forEach(fill => {
+      const index = Math.floor((fill.time - start) / bucketMs);
+      if (fill.action && points[fill.action] && index >= 0 && index < count) {
+        points[fill.action][index] += Math.abs(Number(fill.sz) * Number(fill.px));
+      }
+    });
+    const totals = series.map(s => points[s.key].reduce((a,b) => a+b,0));
+    const max = Math.max(1,...series.flatMap(s => points[s.key]));
+    const width = 760, height = 218, left = 66, right = 14, top = 12, bottom = 34;
+    const plotW = width-left-right, plotH = height-top-bottom;
+    const x = i => left + i * plotW / (count-1);
+    const y = v => top + plotH - (v/max)*plotH;
+    const compact = n => n >= 1000000 ? (n/1000000).toFixed(1)+'M' : n >= 1000 ? (n/1000).toFixed(0)+'k' : n.toFixed(0);
+    const grid = Array.from({length:4},(_,i) => {
+      const value=max*(3-i)/3, yy=top+i*plotH/3;
+      return '<line class="hl-chart-grid" x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'"/><text class="hl-chart-axis" x="'+(left-8)+'" y="'+(yy+3)+'" text-anchor="end">'+compact(value)+'</text>';
+    }).join('');
+    const xLabels = [0,6,12,18,23].map(i => {
+      const label=new Date(start+i*bucketMs).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+      return '<text class="hl-chart-axis" x="'+x(i)+'" y="'+(height-8)+'" text-anchor="middle">'+label+'</text>';
+    }).join('');
+    const lines = series.map(s => {
+      const path=points[s.key].map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+      return '<path class="hl-chart-line '+s.className+'" d="'+path+'"/>';
+    }).join('');
+    const legend = series.map((s,i) =>
+      '<span class="hl-chart-legend-item"><i class="'+s.className+'"></i>'+s.label+' <b>'+money(totals[i])+'</b></span>'
+    ).join('');
+    chart.innerHTML = '<div class="hl-chart-legend">'+legend+'</div><svg class="hl-trade-svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="最近两小时开多、开空、平多、平空每五分钟成交额折线图">'+grid+lines+xLabels+'</svg><p class="hl-chart-caption">每 5 分钟成交额（USDT），按实际成交方向分类；最近 2 小时滚动统计。</p>';
+    const meta=$('hlTradeChartMeta');
+    if(meta) meta.textContent = fills.length+' 笔成交 · '+new Date(now).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+' 更新';
   }
   async function loadCandidates() {
     const rows = await dbAll('candidates');
@@ -196,6 +260,7 @@
       '</td><td class="mono">' + money(f.sz*f.px) + '</td><td class="mono">' + signed(f.closedPnl) +
       '</td></tr>'
     ).join('') : '<tr><td class="empty-cell" colspan="7">当前前 30 名账户最近 8 小时暂无已采集的 SOL 成交记录。</td></tr>';
+    renderTradeChart(fills.filter(f => f.time >= Date.now()-2*60*60*1000),Date.now());
     updateProgress();
   }
   async function loadLeaderboard(force) {
