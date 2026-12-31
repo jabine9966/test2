@@ -28,7 +28,8 @@
     contract: { ctVal: 1, ctValCcy: 'SOL', ready: false },
     startedAt: 0, lastOiBucket: 0, failures: {}, lastRender: 0,
     backfill: { okxTrades: '等待', bybitOi: '等待', okxOi: '等待' },
-    db: null, dbFailed: false, tradeBusy: false, oiBusy: false
+    db: null, dbFailed: false, tradeBusy: false, oiBusy: false,
+    hlWs: null, hlReconnectTimer: 0, hlPingTimer: 0
   };
   const n = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
   const qs = id => document.getElementById(id);
@@ -272,8 +273,10 @@
     if (state.tradeBusy) return;
     state.tradeBusy = true;
     try {
-      const results = await Promise.allSettled([pollHyperliquidTrades(), pollBybitTrades(), pollOkxTrades()]);
-      const names = ['hyperliquidTrades', 'bybitTrades', 'okxTrades'];
+      const tasks = [pollBybitTrades(), pollOkxTrades()];
+      if (!state.hlWs || state.hlWs.readyState !== 1) tasks.push(pollHyperliquidTrades());
+      const results = await Promise.allSettled(tasks);
+      const names = tasks.length === 3 ? ['bybitTrades', 'okxTrades', 'hyperliquidTrades'] : ['bybitTrades', 'okxTrades'];
       results.forEach((r,i) => { if (r.status === 'rejected') markSource(names[i], false, r.reason); });
       prune(); render();
     } finally { state.tradeBusy = false; }
@@ -427,8 +430,37 @@
     set('mxTradeCoverage','逐笔历史回补：OKX '+state.backfill.okxTrades+'；Bybit/Hyperliquid 仅接口可返回的最近成交。当前各源覆盖：HL '+(cov.Hyperliquid.oldest?new Date(cov.Hyperliquid.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；Bybit '+(cov.Bybit.oldest?new Date(cov.Bybit.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；OKX '+(cov.OKX.oldest?new Date(cov.OKX.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起。完整 2h 指标只有三家均覆盖时才显示。');
     set('mxSourceStatus',Object.entries(state.latest.sources).map(([k,v])=>k+':'+(v.ok?'正常':'异常')).join(' · ')||'正在连接');
   }
+  function connectHlWs(){
+    if(!state.active || state.hlWs && (state.hlWs.readyState===0 || state.hlWs.readyState===1))return;
+    try{
+      const ws=new WebSocket('wss://api.hyperliquid.xyz/ws');state.hlWs=ws;
+      ws.onopen=()=>{
+        if(state.hlWs!==ws)return;
+        ws.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:'SOL'}}));
+        markSource('hyperliquidTrades',true);render();
+        clearInterval(state.hlPingTimer);
+        state.hlPingTimer=setInterval(()=>{if(ws.readyState===1)ws.send(JSON.stringify({method:'ping'}));},30000);
+      };
+      ws.onmessage=async ev=>{
+        let msg;try{msg=JSON.parse(ev.data);}catch(e){return;}
+        if(msg.channel!=='trades'||!Array.isArray(msg.data))return;
+        const added=[];
+        msg.data.forEach(x=>{if(x.coin!=='SOL')return;const r=addTrade('Hyperliquid',x.tid||x.hash,x.time,x.px,x.sz,x.side==='B'?'buy':'sell');if(r)added.push(r);});
+        if(added.length){await dbPutMany('trades',added);prune();}
+        markSource('hyperliquidTrades',true);render();
+      };
+      ws.onerror=()=>{try{ws.close();}catch(e){}};
+      ws.onclose=()=>{
+        if(state.hlWs===ws)state.hlWs=null;
+        clearInterval(state.hlPingTimer);state.hlPingTimer=0;
+        markSource('hyperliquidTrades',false,'WebSocket disconnected; REST fallback active');render();
+        if(state.active){clearTimeout(state.hlReconnectTimer);state.hlReconnectTimer=setTimeout(connectHlWs,3000);}
+      };
+    }catch(e){state.hlWs=null;markSource('hyperliquidTrades',false,e);}
+  }
   async function initialize(){
     await loadPersisted();
+    connectHlWs();
     const tasks=await Promise.allSettled([loadOkxContract(),backfillBybitOi(),backfillOkxOi()]);
     if(tasks[0].status==='rejected')markSource('okxMeta',false,tasks[0].reason);
     if(tasks[1].status==='rejected'){state.backfill.bybitOi='回补失败';markSource('bybitHistoryOi',false,tasks[1].reason);}
@@ -450,7 +482,7 @@
       setInterval(() => { prune(); cleanupDb(); }, 5 * 60 * 1000)
     ];
   }
-  function stop(){state.active=false;state.timers.forEach(clearInterval);state.timers=[];}
+  function stop(){state.active=false;state.timers.forEach(clearInterval);state.timers=[];clearTimeout(state.hlReconnectTimer);state.hlReconnectTimer=0;clearInterval(state.hlPingTimer);state.hlPingTimer=0;if(state.hlWs){const ws=state.hlWs;state.hlWs=null;try{ws.close();}catch(e){}}}
   async function clearStorage(){
     stop();
     if(state.db){state.db.close();state.db=null;}
