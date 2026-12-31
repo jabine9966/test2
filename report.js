@@ -13,7 +13,7 @@
     let x=Number(m[0]); if(/亿/.test(s))x*=1e8; else if(/万/.test(s))x*=1e4;
     return Number.isFinite(x)?x:null;
   };
-  const percent = s => { const m=String(s||'').match(/([+-]?\\d+(?:\\.\\d+)?)\\s*%/); return m?Number(m[1]):null; };
+  const percent = s => { const m=String(s||'').match(/([+-]?\d+(?:\.\d+)?)\s*%/); return m?Number(m[1]):null; };
   const price = x => Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
   const time = x => new Date(x).toLocaleString('zh-CN',{hour12:false});
   const rows = id => $(id)?Array.from($(id).querySelectorAll('tr')).map(tr=>Array.from(tr.querySelectorAll('th,td')).map(td=>td.textContent.trim())):[];
