@@ -208,7 +208,7 @@
   }
   function render() {
     if(!qs('mxOiValue'))return;
-    const now=Date.now(),a=aggregate(now),oi=state.latest.oi;
+    const now=Date.now(),a=aggregate(now),oi=state.latest.oi,coverage=now-state.startedAt;
     const set=(id,v)=>{const e=qs(id);if(e)e.textContent=v;};
     set('mxUpdated', '已接入 '+Object.values(state.latest.sources).filter(x=>x.ok).length+' 项 · '+(state.startedAt?new Date(state.startedAt).toLocaleTimeString('zh-CN',{hour12:false}):'—'));
     set('mxOiValue',oi?money(oi.usd):'等待三家数据齐全');set('mxOiCoins',oi?fmt(oi.coins)+' SOL':'—');
@@ -219,26 +219,27 @@
     const oiSeries=state.oi.map(x=>x.usd);
     const oic=qs('mxOiChart');if(oic)oic.innerHTML=lineSvg(oiSeries,'#b48cff');
     set('mxOiCoverage',state.oi.length+' 个采样点 · 5 分钟采样；仅在三家 OI 数据齐全时计入综合值');
-    set('mxCvdValue',money(a.cvd));set('mxCvd5',money(a.windows['5m']));set('mxCvd15',money(a.windows['15m']));set('mxCvd60',money(a.windows['1h']));
+    set('mxCvdValue',coverage>=CFG.windowMs?money(a.cvd):'样本未满 2 小时');set('mxCvd5',coverage>=300000?money(a.windows['5m']):'采样中');set('mxCvd15',coverage>=900000?money(a.windows['15m']):'采样中');set('mxCvd60',coverage>=3600000?money(a.windows['1h']):'采样中');
     const cv=qs('mxCvdChart');if(cv)cv.innerHTML=lineSvg(a.series.map(x=>x.cvd),'#d2dbe7');
     const bars=qs('mxCvdBars');if(bars){const m=Math.max(1,...a.series.map(x=>Math.abs(x.delta)));bars.innerHTML=a.series.map(x=>'<i style="height:'+Math.max(2,Math.abs(x.delta)/m*54)+'px;background:'+(x.delta>=0?'#0ecb81':'#f6465d')+'"></i>').join('');}
     const total=a.flow.buy+a.flow.sell,bs=total?a.flow.buy/total:0;
-    set('mxFlowCount',String(a.flow.count));set('mxBuyShare',(bs*100).toFixed(1)+'%');set('mxSellShare',((1-bs)*100).toFixed(1)+'%');
-    set('mxBuyUsd',money(a.flow.buy));set('mxSellUsd',money(a.flow.sell));set('mxNetUsd',money(a.flow.buy-a.flow.sell));
+    const flowReady=coverage>=900000;
+    set('mxFlowCount',flowReady?String(a.flow.count):'样本未满 15 分钟');set('mxBuyShare',flowReady?(bs*100).toFixed(1)+'%':'—');set('mxSellShare',flowReady?((1-bs)*100).toFixed(1)+'%':'—');
+    set('mxBuyUsd',flowReady?money(a.flow.buy):'—');set('mxSellUsd',flowReady?money(a.flow.sell):'—');set('mxNetUsd',flowReady?money(a.flow.buy-a.flow.sell):'—');
     const fill=qs('mxFlowBuy');if(fill)fill.style.width=(bs*100)+'%';
     set('mxBigCount',String(a.big.count));set('mxBigBuy',money(a.big.buy));set('mxBigSell',money(a.big.sell));\n    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
-    for(const k of ['5m','15m','2h']){const w=a.big.wins[k];for(const f of ['count','total','buy','sell','share']){const e=qs('mxBig'+k+f);if(e)e.textContent=f==='count'?String(w.count):f==='share'?(w.share==null?'—':(w.share*100).toFixed(1)+'%'):money(w[f]);}}
+    for(const k of ['5m','15m','2h']){const w=a.big.wins[k],ready=coverage>=(k==='5m'?300000:k==='15m'?900000:CFG.windowMs);for(const f of ['count','total','buy','sell','share']){const e=qs('mxBig'+k+f);if(e)e.textContent=!ready?'采样中':f==='count'?String(w.count):f==='share'?(w.share==null?'—':(w.share*100).toFixed(1)+'%'):money(w[f]);}}
     set('mxTakerRatio',total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'—');
     const r=state.latest.ratio;set('mxBybitRatio',r?(r.ratio.toFixed(3)+'（多/空）'):'Bybit 数据等待中');
     set('mxLongShare',r?(r.long*100).toFixed(1)+'%':'—');set('mxShortShare',r?(r.short*100).toFixed(1)+'%':'—');
     const f=state.latest.funding;set('mxFundingAvg',f&&f.rates.length?'分别列示':'—');
     set('mxFundingRows',f&&f.rates.length?f.rates.map(x=>x.venue+' '+(x.rate*100).toFixed(4)+'%').join(' · '):'等待资金费率数据');
-    set('mxTradeCoverage',state.startedAt?'成交样本自 '+new Date(state.startedAt).toLocaleTimeString('zh-CN',{hour12:false})+' 开始累积；不补造启动前成交':'等待启动');
+    set('mxTradeCoverage',state.startedAt?'成交样本已连续采集约 '+Math.floor(coverage/60000)+' 分钟；各统计窗口未满前显示“采样中”，不补造启动前成交':'等待启动');
     set('mxSourceStatus',Object.entries(state.latest.sources).map(([k,v])=>k+':'+(v.ok?'正常':'异常')).join(' · ')||'正在连接');
   }
   function start() {
     if(state.active)return;
-    state.active=true;state.startedAt=Date.now();
+    state.active=true;state.startedAt=Date.now();state.trades=[];state.seen.clear();state.oi=[];state.lastOiBucket=0;state.latest.oi=null;
     Promise.allSettled([loadOkxContract()]).then(()=>pollTrades());
     pollOi();pollFunding();pollRatio();
     state.timers=[setInterval(pollTrades,CFG.tradePollMs),setInterval(pollOi,CFG.oiPollMs),setInterval(pollFunding,CFG.fundingPollMs),setInterval(pollRatio,CFG.ratioPollMs)];
