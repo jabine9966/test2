@@ -13,7 +13,7 @@
   <meta name="description" content="基于 Binance U本位永续合约公共实时行情接口的 SOL 永续逐笔成交与技术分析仪表盘。">
   <title>逐笔雷达 · SOL 永续实时成交仪表盘</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0b90b'/%3E%3Cpath d='M6 17h5l3-8 4 14 3-6h5' fill='none' stroke='%23070a0f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261231b">
+  <link rel="stylesheet" href="styles.css?v=20261231e">
 </head>
 <body data-conn="connecting">
   <header class="topbar">
@@ -537,44 +537,33 @@
               </div>
             </article>
 
-            <article class="panel wh-positions">
-              <div class="panel-head">
-                <div><h2>SOL 巨鲸持仓</h2><p>被跟踪账户当前持有的 SOL 永续仓位 · 按名义规模排序</p></div>
-                <span class="chip-soft" id="whPosChip">等待数据</span>
-              </div>
-              <div class="table-scroll">
-                <table class="wh-table">
-                  <thead>
-                    <tr><th scope="col">交易员</th><th scope="col">交易所</th><th scope="col">方向</th><th scope="col">名义规模</th><th scope="col">开仓价</th><th scope="col">标记价</th><th scope="col">杠杆</th><th scope="col">未实现盈亏</th><th scope="col">ROI</th><th scope="col">开仓时间</th></tr>
-                  </thead>
-                  <tbody id="whPosBody"><tr><td class="empty-cell" colspan="10">尚无数据。填入密钥后点击「立即刷新」。</td></tr></tbody>
-                </table>
-              </div>
-              <p class="panel-footnote" id="whPosFoot">名义规模 = 仓位币数 × 标记价，为估算值；接口一次最多返回 50 条，页面按名义规模排序后显示前 25 条，多头/空头合计只统计这 25 条。</p>
-            </article>
-          </div>
+            </div>
 
           <article class="panel hl-panel">
             <div class="panel-head">
-              <div><span class="kicker">HYPERLIQUID · ACCOUNT LEVEL</span><h2>Hyperliquid 独立账户监控</h2><p>通过官方公开接口查询已知钱包的 SOL 永续持仓与实际成交；不代表全市场账户全集。</p></div>
+              <div><span class="kicker">HYPERLIQUID · ACCOUNT LEVEL</span><h2>Hyperliquid SOL 巨鲸筛选与追踪</h2><p>从 Hyperliquid 公开排行榜发现候选账户，逐个验证 SOL 永续持仓，按实际名义价值选出前 30 名。</p></div>
               <span class="chip-soft" id="hlStatus">尚未查询</span>
             </div>
             <div class="hl-controls">
-              <label class="hl-input"><span>添加 Hyperliquid 钱包地址</span><input id="hlAddress" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="0x 开头的 42 位钱包地址"></label>
-              <button class="wh-btn is-primary" id="hlAdd" type="button">添加账户</button>
-              <button class="wh-btn" id="hlRefresh" type="button">立即扫描</button>
+              <label class="hl-input"><span>补充 Hyperliquid 候选地址（可选）</span><input id="hlAddress" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="0x 开头的 42 位钱包地址"></label>
+              <button class="wh-btn is-primary" id="hlAdd" type="button">加入候选池</button>
+              <button class="wh-btn" id="hlDiscover" type="button">更新排行榜候选池</button>
+              <button class="wh-btn" id="hlRefresh" type="button">立即更新前30持仓</button>
             </div>
-            <p class="wh-msg" id="hlMsg" role="status" aria-live="polite">可手动添加钱包；也可尝试从 TraderSpy 返回结果中导入可识别的钱包地址。</p>
+            <p class="wh-msg" id="hlMsg" role="status" aria-live="polite">正在初始化 Hyperliquid 公开候选地址池。</p>
             <div class="hl-stats">
-              <div><span>已跟踪地址</span><b id="hlTracked">0</b></div>
+              <div><span>候选地址池</span><b id="hlCandidateTotal">0</b></div>
+              <div><span>已扫描地址</span><b id="hlScanned">0</b></div>
               <div><span>合格 SOL 巨鲸</span><b id="hlWhales">0</b></div>
-              <div><span>多头名义价值</span><b id="hlLong">—</b></div>
-              <div><span>空头名义价值</span><b id="hlShort">—</b></div>
+              <div><span>当前监控账户</span><b id="hlTracked">0</b></div>
+              <div><span>前30多头名义价值</span><b id="hlLong">—</b></div>
+              <div><span>前30空头名义价值</span><b id="hlShort">—</b></div>
             </div>
+            <p class="panel-footnote" id="hlProgress">等待排行榜候选池。</p>
             <div class="table-scroll">
               <table class="wh-table">
-                <thead><tr><th>钱包</th><th>方向</th><th>名义价值</th><th>开仓价</th><th>杠杆</th><th>未实现盈亏</th><th>8h 净变化</th><th>4h 净变化</th><th>2h 净变化</th><th>15m 净变化</th></tr></thead>
-                <tbody id="hlPositions"><tr><td class="empty-cell" colspan="10">添加地址后扫描。</td></tr></tbody>
+                <thead><tr><th>排名</th><th>钱包</th><th>方向</th><th>名义价值</th><th>开仓价</th><th>杠杆</th><th>未实现盈亏</th><th>8h 净敞口变化</th><th>4h 净敞口变化</th><th>2h 净敞口变化</th><th>15m 净敞口变化</th></tr></thead>
+                <tbody id="hlPositions"><tr><td class="empty-cell" colspan="11">等待筛选 Hyperliquid 候选账户。</td></tr></tbody>
               </table>
             </div>
             <div class="hl-fills-head"><strong>最近 8 小时 SOL 实际成交</strong><span id="hlFillCount">—</span></div>
@@ -584,15 +573,14 @@
                 <tbody id="hlFills"><tr><td class="empty-cell" colspan="7">等待成交数据。</td></tr></tbody>
               </table>
             </div>
-            <p class="panel-footnote">巨鲸门槛为单账户 SOL 永续名义价值严格大于 500,000 USDT。四周期净变化需要至少一条早于对应窗口起点的本地持仓快照；首次扫描会显示“基线不足”，不会伪造历史变化。实际成交按官方 userFillsByTime 返回记录统计，最多受接口单次返回上限影响。</p>
+            <p class="panel-footnote">巨鲸门槛为单账户 SOL 永续名义价值严格大于 500,000 USDT，按名义价值排序，只追踪前 30 名。排行榜为公开候选地址池，并非全市场完整账户名单；完整筛选需要逐个查询候选账户，首次扫描可能持续数小时，页面关闭后会保存进度并在下次打开时续扫。前30持仓目标每 30 秒校验，成交每 2 分钟增量查询；四周期净敞口变化由本机快照计算，首次接入需要积累基线。</p>
           </article>
 
           <section class="content">
             <aside class="side">
               <div class="footnote">
-                <p>数据分工：Binance 提供行情、OI、CVD 与聚合多空指标，不提供公开的逐账户巨鲸仓位；TraderSpy 提供跨交易所候选巨鲸、精英榜与第三方 SmartScore；Hyperliquid 官方公开接口独立查询已知钱包的 SOL 永续持仓和成交。三类数据分开标注，不把聚合指标当成账户仓位。</p>
+                <p>数据分工：Hyperliquid 官方公开排行榜用于发现候选地址，官方账户接口用于验证 SOL 永续持仓和成交；Binance、OKX、Bybit 的公开接口用于市场级衍生数据，不提供任意账户的完整持仓查询。TraderSpy 的巨鲸持仓接口不再用于本模块。</p>
                 <p>免费版接口每天 300 次调用、每分钟最多 10 次（以接口返回的 X-RateLimit 数字为准）。本页每次刷新固定用 3 次，默认每 30 分钟自动刷新一次，一天约 144 次；今日剩余少于每日额度的 20% 时自动刷新暂停，仍可手动刷新；剩余不足 3 次时不再发起请求。额度按 UTC 0 点重置，即北京时间早上 8 点。</p>
-                <p>TraderSpy 免费版大户数据可能存在延迟，按其接口额度和返回状态控制刷新。Hyperliquid 账户监控每 3 分钟轮询本机已登记的地址，每次最多处理 20 个；首次补齐最近 8 小时成交，之后按时间游标增量拉取并去重，每个地址最多保留 300 笔近 8 小时成交和 600 条持仓快照；地址需要手动添加，或从 TraderSpy 返回字段中识别导入，不代表完整市场名单。四周期净仓位变化必须有本机历史快照基线，首次接入不会伪造历史变化。</p>
                 <p>未平仓持仓的 ROI 由页面按「未实现盈亏 ÷ 保证金」估算，不是接口返回的字段。个人密钥只保存在本机浏览器，只发给 api.traderspy.app；不再使用时可在本页清除密钥，或到 traderspy.app 重新生成密钥。</p>
                 <p>仅作行情展示，不构成投资建议。</p>
               </div>
@@ -628,7 +616,7 @@
   <script src="tech.js?v=20261231p8" defer></script>
   <script src="signals.js?v=20261231p8" defer></script>
   <script src="app.js?v=20261231d" defer></script>
-  <script src="hyperliquid.js?v=20261231c" defer></script>
+  <script src="hyperliquid.js?v=20261231e" defer></script>
   <script>
     // 注册离线缓存（仅缓存页面外壳，行情数据始终实时获取）
     if ('serviceWorker' in navigator) {
