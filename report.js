@@ -13,6 +13,7 @@
     let x=Number(m[0]); if(/亿/.test(s))x*=1e8; else if(/万/.test(s))x*=1e4;
     return Number.isFinite(x)?x:null;
   };
+  const percent = s => { const m=String(s||'').match(/([+-]?\\d+(?:\\.\\d+)?)\\s*%/); return m?Number(m[1]):null; };
   const price = x => Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
   const time = x => new Date(x).toLocaleString('zh-CN',{hour12:false});
   const rows = id => $(id)?Array.from($(id).querySelectorAll('tr')).map(tr=>Array.from(tr.querySelectorAll('th,td')).map(td=>td.textContent.trim())):[];
@@ -23,6 +24,12 @@
   };
   async function hlDb() {
     if(!indexedDB)return [];
+    try {
+      if(typeof indexedDB.databases==='function') {
+        const list=await indexedDB.databases();
+        if(!list.some(x=>x.name==='solradar-hl-whales-v2'))return [];
+      } else if(!localStorage.getItem(KEYS.hlSnapshots)&&!localStorage.getItem(KEYS.hlFills)) return [];
+    } catch (_) { return []; }
     return new Promise(resolve=>{
       let done=false; const finish=x=>{if(!done){done=true;resolve(x||[]);}};
       try{
@@ -73,7 +80,7 @@
     if(cvd!=null&&cvd!==0){score+=cvd>0?1:-1;why.push('2小时 CVD '+(cvd>0?'为正（+1）':'为负（−1）'));}
     else if(flow!=null&&flow!==0){score+=flow>0?1:-1;why.push('15分钟主动净流 '+(flow>0?'为正（+1）':'为负（−1）'));}
     else why.push('CVD/主动净流未提供明确方向');
-    const oi=n(m.oi.h1),chg=n(m.change);
+    const oi=percent(m.oi.h1),chg=percent(m.change);
     if(oi!=null&&chg!=null&&Math.abs(oi)>=0.3&&Math.abs(chg)>=0.3){
       if(oi*chg>0){score+=chg>0?1:-1;why.push('价格与 OI 同向变化（'+(chg>0?'+1':'−1')+'）');}
       else why.push('价格与 OI 反向变化，可能存在减仓/挤仓（0）');
