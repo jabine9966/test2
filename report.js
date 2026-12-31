@@ -104,9 +104,12 @@
   async function generate() {
     const m=market(),whale=json(KEYS.whales),signal=json(KEYS.signals),snap=json(KEYS.hlSnapshots)||{},fills=json(KEYS.hlFills)||{};
     const db=await hlDb(),qualified=db.filter(x=>Number(x.notional)>500000).sort((a,b)=>Number(b.notional)-Number(a.notional)).slice(0,30);
-    let hl=rows('hlPositions').filter(r=>r.length>3&&/^\d+$/.test(r[0])).map(r=>({side:/做多/.test(r[2])?'LONG':'SHORT',notional:n(r[3])||0}));
+    const hlPositionRows=rows('hlPositions').filter(r=>r.length>3&&/^\\d+$/.test(r[0]));
+    let hl=hlPositionRows.map(r=>({side:/做多/.test(r[2])?'LONG':'SHORT',notional:n(r[3])||0}));
     if(!hl.length)hl=qualified.map(x=>({side:x.side,notional:Number(x.notional)||0}));
     const fillRows=rows('hlFills').filter(r=>r.length>3&&r[0]&&!/暂无|等待/.test(r.join(' ')));
+    const eliteRows=rows('whEliteBody').filter(r=>r.length>3&&/^\\d+$/.test(r[0]));
+    const cachedFills=Object.values(fills).flatMap(x=>Array.isArray(x.rows)?x.rows:[]).sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,20);
     const signals=signal&&Array.isArray(signal.records)?signal.records:[];
     const a=analyse(m,hl);
     const coverage=[
@@ -117,6 +120,7 @@
     ];
     const ok=coverage.filter(x=>x[1]).length;
     const tbl=data=>'<div class="report-table-wrap"><table><tbody>'+data.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</tbody></table></div>';
+    const dataTable=(head,data)=>'<div class="report-table-wrap"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(data.length?data.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+head.length+'">暂无已加载记录</td></tr>')+'</tbody></table></div>';
     const order=a.order
       ?'<div class="report-order"><b class="report-order-title">'+esc(a.order.side)+'</b><div class="report-order-grid">'+
        '<div><span>限价区间</span><b>'+price(a.order.low)+' – '+price(a.order.high)+'</b></div>'+
@@ -149,6 +153,9 @@
       '<div><span>Hyperliquid前30账户</span><b>'+hl.length+' 个</b></div><div><span>多头/空头名义价值</span><b>$'+Math.round(a.longs).toLocaleString('en-US')+' / $'+Math.round(a.shorts).toLocaleString('en-US')+'</b></div>'+
       '<div><span>候选池合格缓存</span><b>'+qualified.length+' 个</b></div><div><span>TraderSpy快照</span><b>'+(whale&&whale.ts?esc(time(whale.ts)):'暂无')+'</b></div></div>'+
       '<p>TraderSpy总览：'+esc(whaleMarket?('当前持仓 '+(whaleMarket.openPositions??'—')+'；已实现盈亏 '+(whaleMarket.realizedPnl??'—')+'；胜率 '+(whaleMarket.winRate??'—')):'尚无已保存的聪明钱总览')+'。</p>'+
+      '<h4>Hyperliquid 前30持仓明细</h4>'+dataTable(['排名','钱包','方向','名义价值','开仓价','杠杆','未实现盈亏','8h','4h','2h','15m'],hlPositionRows.length?hlPositionRows:qualified.map((x,i)=>[i+1,String(x.address||''),x.side==='LONG'?'做多':'做空','$'+Number(x.notional||0).toLocaleString('en-US'),x.entry||'—',x.lev?x.lev+'x':'—',x.upnl??'—','—','—','—','—']))+
+      '<h4>Hyperliquid 最近成交明细（最多20笔）</h4>'+dataTable(['时间','钱包','操作','数量','成交价','成交额','已实现盈亏'],fillRows.length?fillRows.slice(0,20):cachedFills.map(x=>[time(Number(x.time)),String(x.address||''),x.dir||'—',x.sz??'—',x.px??'—','$'+(Number(x.sz||0)*Number(x.px||0)).toLocaleString('en-US',{maximumFractionDigits:0}),x.closedPnl??'—']))+
+      '<h4>TraderSpy 精英榜（页面已加载记录）</h4>'+dataTable(['排名','交易员','交易所','SmartScore','ROI','盈亏','胜率'],eliteRows)+
       '<p>Hyperliquid成交表读取 '+fillRows.length+' 行；本机成交缓存 '+Object.values(fills).reduce((s,x)=>s+(Array.isArray(x.rows)?x.rows.length:0),0)+' 笔，持仓快照覆盖 '+Object.keys(snap).length+' 个地址。账户级数据只覆盖已发现候选池，不代表全市场完整账户。</p></section>'+
       '<section class="report-section"><h3>五、综合分析与行情预判</h3><p><b>当前倾向：'+esc(a.bias)+'（评分 '+a.score+'/7）</b></p><ul>'+a.why.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p>'+esc(a.forecast)+'</p><p>若市场或大户多空比极端拥挤，应防范反向挤仓；任何方向都需要价格与成交/OI确认。</p></section>'+
       '<section class="report-section"><h3>六、交易计划与限价单指令</h3>'+order+'</section>'+
