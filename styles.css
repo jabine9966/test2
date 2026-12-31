@@ -430,7 +430,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid rgba(240, 185, 1
 .tabs {
   position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
   width: 100%; max-width: 720px; z-index: 50;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
   padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   background: rgba(7, 10, 15, 0.94);
   border-top: 1px solid var(--line);
@@ -809,6 +809,7 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 .report-table-wrap th,.report-table-wrap td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; font-size:11px; line-height:1.5; vertical-align:top; }
 .report-table-wrap tr:last-child th,.report-table-wrap tr:last-child td { border-bottom:0; }
 .report-table-wrap th { width:34%; color:var(--faint); font-weight:500; white-space:nowrap; }
+.report-table-wrap thead th { width:auto; color:var(--faint); background:rgba(255,255,255,.025); }
 .report-table-wrap td { color:var(--muted); overflow-wrap:anywhere; }
 .report-order { padding:13px; border:1px solid rgba(240,185,11,.3); border-radius:12px; background:rgba(240,185,11,.045); }
 .report-order-title { color:var(--amber); font-size:13px; font-weight:700; }
