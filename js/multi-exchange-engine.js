@@ -134,6 +134,27 @@
     if (state.oi.length > CFG.maxOi) state.oi.splice(0, state.oi.length-CFG.maxOi);
     if (state.seen.size > CFG.maxTrades * 2) state.seen = new Set(state.trades.map(x => x.key));
   }
+  async function cleanupDb() {
+    const db = await openDb(); if (!db) return;
+    const cutoff = Date.now() - CFG.windowMs - 5 * 60 * 1000;
+    for (const [store, max] of [['trades', CFG.maxTrades], ['oi', CFG.maxOi]]) {
+      await new Promise(resolve => {
+        const tx = db.transaction(store, 'readwrite'), os = tx.objectStore(store), req = os.openCursor(), rows = [];
+        req.onsuccess = () => {
+          const cur = req.result;
+          if (!cur) {
+            rows.sort((a,b) => a.t-b.t);
+            const excess = Math.max(0, rows.length-max);
+            for (let i=0; i<rows.length; i++) if (rows[i].t < cutoff || i < excess) os.delete(rows[i].key);
+            return;
+          }
+          rows.push({ key: cur.primaryKey, t: n(cur.value.t) });
+          cur.continue();
+        };
+        tx.oncomplete = tx.onerror = tx.onabort = resolve;
+      });
+    }
+  }
   async function loadPersisted() {
     const cutoff = Date.now() - CFG.windowMs - 5 * 60 * 1000;
     const [trades, oi] = await Promise.all([loadStoredRows('trades', cutoff), loadStoredRows('oi', cutoff)]);
@@ -143,6 +164,7 @@
     state.startedAt = state.trades.length ? state.trades[0].t : Date.now();
     state.lastOiBucket = state.oi.reduce((m,x)=>Math.max(m,x.t),0);
     prune();
+    await cleanupDb();
   }
   async function loadOkxContract() {
     const d = await json(CFG.okx + '/public/instruments?instType=SWAP&instId=' + CFG.okxId);
@@ -206,7 +228,7 @@
       const lastRow = rows[rows.length - 1];
       if (n(lastRow.ts) <= cutoff) { reached = true; break; }
       const next = String(lastRow.tradeId || '');
-      if (!next || next === after || rows.length < 100) { reached = true; break; }
+      if (!next || next === after || rows.length < 100) { reached = false; break; }
       after = next;
       await new Promise(resolve => setTimeout(resolve, 120));
     }
@@ -378,8 +400,8 @@
     set('mxOiCoverage','历史 OI：Bybit '+state.backfill.bybitOi+'；OKX '+state.backfill.okxOi+'；Hyperliquid 官方接口无历史 OI，仅从本机开始留存。图线为每个时间点实际可用交易所 SOL 数量合计，覆盖 '+oiVenueCoverage+'/3。');
     const full2h=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-CFG.windowMs+30000&&cov[v].latest>=now-90000);
     const full1h=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-3600000+30000&&cov[v].latest>=now-90000);
-    const full15=sourceNames.every(v=>cov[v].latest>=now-90000&&state.trades.some(x=>x.venue===v&&x.t>=now-900000));
-    const full5=sourceNames.every(v=>cov[v].latest>=now-90000&&state.trades.some(x=>x.venue===v&&x.t>=now-300000));
+    const full15=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-900000+30000&&cov[v].latest>=now-90000);
+    const full5=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-300000+30000&&cov[v].latest>=now-90000);
     set('mxCvdValue',full2h?money(a.cvd):'覆盖不完整（'+sourceNames.filter(v=>cov[v].oldest<=now-CFG.windowMs+30000).length+'/3 家完整）');
     set('mxCvd5',full5?money(a.windows['5m']):'部分来源/等待成交');
     set('mxCvd15',full15?money(a.windows['15m']):'部分来源/等待成交');
@@ -424,7 +446,8 @@
       setInterval(pollTrades,CFG.tradePollMs),
       setInterval(pollOi,CFG.oiPollMs),
       setInterval(pollFunding,CFG.fundingPollMs),
-      setInterval(pollRatio,CFG.ratioPollMs)
+      setInterval(pollRatio,CFG.ratioPollMs),
+      setInterval(() => { prune(); cleanupDb(); }, 5 * 60 * 1000)
     ];
   }
   function stop(){state.active=false;state.timers.forEach(clearInterval);state.timers=[];}
