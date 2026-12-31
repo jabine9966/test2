@@ -28,7 +28,7 @@
       if(typeof indexedDB.databases==='function') {
         const list=await indexedDB.databases();
         if(!list.some(x=>x.name==='solradar-hl-whales-v2'))return [];
-      } else if(!localStorage.getItem(KEYS.hlSnapshots)&&!localStorage.getItem(KEYS.hlFills)) return [];
+      } else return [];
     } catch (_) { return []; }
     return new Promise(resolve=>{
       let done=false; const finish=x=>{if(!done){done=true;resolve(x||[]);}};
@@ -80,11 +80,12 @@
     if(cvd!=null&&cvd!==0){score+=cvd>0?1:-1;why.push('2小时 CVD '+(cvd>0?'为正（+1）':'为负（−1）'));}
     else if(flow!=null&&flow!==0){score+=flow>0?1:-1;why.push('15分钟主动净流 '+(flow>0?'为正（+1）':'为负（−1）'));}
     else why.push('CVD/主动净流未提供明确方向');
-    const oi=percent(m.oi.h1),chg=percent(m.change);
-    if(oi!=null&&chg!=null&&Math.abs(oi)>=0.3&&Math.abs(chg)>=0.3){
-      if(oi*chg>0){score+=chg>0?1:-1;why.push('价格与 OI 同向变化（'+(chg>0?'+1':'−1')+'）');}
-      else why.push('价格与 OI 反向变化，可能存在减仓/挤仓（0）');
-    }else why.push('价格/OI 变化不足或缺失，未计分');
+    const oiParts=String(m.oi.trend||'').split('·');
+    const price1h=percent(oiParts[0]),oi1h=percent(oiParts[1]);
+    if(price1h!=null&&oi1h!=null&&Math.abs(oi1h)>=0.3&&Math.abs(price1h)>=0.3){
+      if(price1h*oi1h>0){score+=price1h>0?1:-1;why.push('近1小时价格与 OI 同向变化（'+(price1h>0?'+1':'−1')+'）');}
+      else why.push('近1小时价格与 OI 反向变化，可能存在回补/减仓（0）');
+    }else why.push('近1小时价格/OI变化不足或缺失，未计分');
     const longs=hl.filter(x=>String(x.side||'').toUpperCase()==='LONG').reduce((s,x)=>s+(Number(x.notional)||0),0);
     const shorts=hl.filter(x=>String(x.side||'').toUpperCase()==='SHORT').reduce((s,x)=>s+(Number(x.notional)||0),0);
     if(longs+shorts>0){const ratio=(longs-shorts)/(longs+shorts);if(Math.abs(ratio)>=.25){score+=ratio>0?1:-1;why.push('Hyperliquid 前30多空名义价值偏向'+(ratio>0?'多头（+1）':'空头（−1）'));}else why.push('Hyperliquid 前30多空名义价值接近平衡');}
@@ -115,7 +116,11 @@
     let hl=hlPositionRows.map(r=>({side:/做多/.test(r[2])?'LONG':'SHORT',notional:n(r[3])||0}));
     if(!hl.length)hl=qualified.map(x=>({side:x.side,notional:Number(x.notional)||0}));
     const fillRows=rows('hlFills').filter(r=>r.length>3&&r[0]&&!/暂无|等待/.test(r.join(' ')));
-    const eliteRows=rows('whEliteBody').filter(r=>r.length>3&&/^\d+$/.test(r[0]));
+    let eliteRows=rows('whEliteBody').filter(r=>r.length>3&&/^\d+$/.test(r[0]));
+    if(!eliteRows.length&&whale?.elite?.leaders?.length) eliteRows=whale.elite.leaders.slice(0,10).map((x,i)=>{
+      const met=x.metrics||{};
+      return [x.rank??i+1,x.traderName||x.topTraderId||'—',x.source||'—',x.score??'—',met.effectiveRoi??met.currentRoi??met.avgClosedRoi??'—',met.realizedPnl??met.leaderboardPnl??'—',met.effectiveWinRate??met.closedWinRate??'—'];
+    });
     const cachedFills=Object.values(fills).flatMap(x=>Array.isArray(x.rows)?x.rows:[]).sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,20);
     const signals=signal&&Array.isArray(signal.records)?signal.records:[];
     const a=analyse(m,hl);
