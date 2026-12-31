@@ -33,7 +33,7 @@
   const clock = t => new Date(t).toLocaleString('zh-CN',{hour12:false});
   const validAddress = a => /^0x[0-9a-f]{40}$/i.test(String(a || ''));
   let dbPromise = null, addresses = [], cursor = 0, manual = [], busyDiscovery = false, busyPositions = false, busyFills = false;
-  let discoveryTimer = null, failures = 0;
+  let discoveryTimer = null, failures = 0, leaderboardRefreshBusy = false;
   let snapshots = read(SNAP_KEY, {}), fillCache = read(FILL_KEY, {});
   let lastLeaderboard = 0, initialized = false;
 
@@ -407,6 +407,14 @@
   });
   setInterval(scanTopPositions,POSITION_INTERVAL);
   setInterval(scanFills,FILL_INTERVAL);
+  setInterval(async () => {
+    if (!initialized || document.hidden || panel.hidden || cursor < addresses.length || leaderboardRefreshBusy) return;
+    if (Date.now() - lastLeaderboard < LEADERBOARD_REFRESH) return;
+    leaderboardRefreshBusy = true;
+    try { await loadLeaderboard(true); scheduleDiscovery(0); }
+    catch (error) { $('hlMsg').textContent = '排行榜定期更新失败：' + error.message; }
+    finally { leaderboardRefreshBusy = false; }
+  },60 * 60 * 1000);
   $('hlTracked').textContent = '0';
   $('hlWhales').textContent = '0';
   status('等待进入巨鲸页面…','idle');
