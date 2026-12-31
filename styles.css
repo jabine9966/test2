@@ -763,3 +763,21 @@ html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 .hl-fills-head span { color:var(--muted); font-size:11px; }
 .hl-panel .wh-table td { max-width: 180px; overflow:hidden; text-overflow:ellipsis; }
 @media(max-width:900px){.hl-stats{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:600px){.hl-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.hl-panel{padding:14px 12px;}}
+
+/* ---------- Hyperliquid 最近两小时四类成交额折线图 ---------- */
+.hl-trade-chart-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px 10px; font-size:12px; color:var(--text); margin-top:2px; }
+.hl-trade-chart-head span { color:var(--muted); font-size:11px; }
+.hl-trade-chart { min-width:0; }
+.hl-chart-legend { display:flex; flex-wrap:wrap; gap:7px 14px; margin:7px 0 3px; }
+.hl-chart-legend-item { display:inline-flex; align-items:center; gap:5px; color:var(--muted); font-size:10.5px; white-space:nowrap; }
+.hl-chart-legend-item b { color:var(--text); font:600 10.5px var(--mono); }
+.hl-chart-legend-item i { display:inline-block; width:15px; height:0; border-top:2px solid currentColor; }
+.hl-line-open-long { color:#18c58f; stroke:#18c58f; }
+.hl-line-open-short { color:#f05c72; stroke:#f05c72; }
+.hl-line-close-long { color:#55a8f5; stroke:#55a8f5; }
+.hl-line-close-short { color:#c28af5; stroke:#c28af5; }
+.hl-trade-svg { display:block; width:100%; height:auto; overflow:visible; }
+.hl-chart-grid { stroke:var(--line); stroke-width:1; stroke-dasharray:3 4; }
+.hl-chart-axis { fill:var(--faint); font:10px var(--mono); }
+.hl-chart-line { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.hl-chart-caption { margin:0; color:var(--faint); font-size:10.5px; line-height:1.5; }
