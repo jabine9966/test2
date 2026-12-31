@@ -341,7 +341,8 @@
     const out={};
     for(const venue of ['Hyperliquid','Bybit','OKX']){
       const xs=state.trades.filter(x=>x.venue===venue&&x.t<=now);
-      out[venue]={oldest:xs.length?xs[0].t:0,latest:xs.length?xs[xs.length-1].t:0,count:xs.length};
+      let maxGap=0;for(let i=1;i<xs.length;i++)maxGap=Math.max(maxGap,xs[i].t-xs[i-1].t);
+      out[venue]={oldest:xs.length?xs[0].t:0,latest:xs.length?xs[xs.length-1].t:0,count:xs.length,maxGap};
     }
     return out;
   }
@@ -401,18 +402,19 @@
     const oic=qs('mxOiChart');if(oic)oic.innerHTML=lineSvg(oiRows.map(x=>x.coins),'#b48cff');
     const oiVenueCoverage=currentOi?currentOi.venues:0;
     set('mxOiCoverage','历史 OI：Bybit '+state.backfill.bybitOi+'；OKX '+state.backfill.okxOi+'；Hyperliquid 官方接口无历史 OI，仅从本机开始留存。图线为每个时间点实际可用交易所 SOL 数量合计，覆盖 '+oiVenueCoverage+'/3。');
-    const full2h=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-CFG.windowMs+30000&&cov[v].latest>=now-90000);
-    const full1h=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-3600000+30000&&cov[v].latest>=now-90000);
-    const full15=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-900000+30000&&cov[v].latest>=now-90000);
-    const full5=sourceNames.every(v=>cov[v].oldest>0&&cov[v].oldest<=now-300000+30000&&cov[v].latest>=now-90000);
-    set('mxCvdValue',full2h?money(a.cvd):'覆盖不完整（'+sourceNames.filter(v=>cov[v].oldest<=now-CFG.windowMs+30000).length+'/3 家完整）');
+    const covered=(v,ms)=>cov[v].oldest>0&&cov[v].oldest<=now-ms+30000&&cov[v].latest>=now-90000&&cov[v].maxGap<=90000;
+    const full2h=sourceNames.every(v=>covered(v,CFG.windowMs));
+    const full1h=sourceNames.every(v=>covered(v,3600000));
+    const full15=sourceNames.every(v=>covered(v,900000));
+    const full5=sourceNames.every(v=>covered(v,300000));
+    set('mxCvdValue',full2h?money(a.cvd):'覆盖不完整（'+sourceNames.filter(v=>covered(v,CFG.windowMs)).length+'/3 家完整）');
     set('mxCvd5',full5?money(a.windows['5m']):'部分来源/等待成交');
     set('mxCvd15',full15?money(a.windows['15m']):'部分来源/等待成交');
     set('mxCvd60',full1h?money(a.windows['1h']):'覆盖不完整');
     const cv=qs('mxCvdChart');if(cv)cv.innerHTML=lineSvg(a.series.map(x=>x.cvd),'#d2dbe7');
     const bars=qs('mxCvdBars');if(bars){const m=Math.max(1,...a.series.map(x=>Math.abs(x.delta)));bars.innerHTML=a.series.map(x=>'<i style="height:'+Math.max(2,Math.abs(x.delta)/m*54)+'px;background:'+(x.delta>=0?'#0ecb81':'#f6465d')+'"></i>').join('');}
-    const total=a.flow.buy+a.flow.sell,bs=total?a.flow.buy/total:0,flowReady=recentVenueCount===3;
-    set('mxFlowCount',flowReady?String(a.flow.count):'最近成交源 '+recentVenueCount+'/3');
+    const total=a.flow.buy+a.flow.sell,bs=total?a.flow.buy/total:0,flowReady=full15;
+    set('mxFlowCount',flowReady?String(a.flow.count):'15m 覆盖不完整（新鲜源 '+recentVenueCount+'/3）');
     set('mxBuyShare',flowReady?(bs*100).toFixed(1)+'%':'—');set('mxSellShare',flowReady?((1-bs)*100).toFixed(1)+'%':'—');
     set('mxBuyUsd',flowReady?money(a.flow.buy):'—');set('mxSellUsd',flowReady?money(a.flow.sell):'—');set('mxNetUsd',flowReady?money(a.flow.buy-a.flow.sell):'—');
     const fill=qs('mxFlowBuy');if(fill)fill.style.width=flowReady?(bs*100)+'%':'0%';
