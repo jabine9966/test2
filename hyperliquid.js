@@ -35,7 +35,7 @@
   let dbPromise = null, addresses = [], cursor = 0, manual = [], busyDiscovery = false, busyPositions = false, busyFills = false;
   let discoveryTimer = null, failures = 0;
   let snapshots = read(SNAP_KEY, {}), fillCache = read(FILL_KEY, {});
-  let lastLeaderboard = 0;
+  let lastLeaderboard = 0, initialized = false;
 
   function openDb() {
     if (dbPromise) return dbPromise;
@@ -344,13 +344,25 @@
     } finally { busyFills = false; }
   }
   async function init() {
+    if (initialized || panel.hidden) return;
+    initialized = true;
     try {
       await openDb();
       manual = await metaGet('manual',[]);
       const legacy = read(LEGACY_KEY,[]).filter(validAddress).map(x => x.toLowerCase());
       for (const address of legacy) if (!manual.includes(address)) manual.push(address);
       await metaSet('manual',manual.slice(-200));
-      await loadLeaderboard(false);
+      try {
+        await loadLeaderboard(false);
+      } catch (leaderboardError) {
+        addresses = Array.from(new Set(manual));
+        cursor = 0;
+        await metaSet('addresses',addresses);
+        await metaSet('cursor',cursor);
+        $('hlMsg').textContent = '无法读取公开排行榜：' + leaderboardError.message + '。当前先扫描已保存的手动候选地址；可稍后重试排行榜。';
+      }
+      for (const address of manual) if (!addresses.includes(address)) addresses.push(address);
+      await metaSet('addresses',addresses);
       cursor = await metaGet('cursor',cursor);
       failures = await metaGet('failures',0);
       await render();
@@ -360,18 +372,20 @@
       scanFills();
       scheduleDiscovery(0);
     } catch (error) {
+      initialized = false;
       status('初始化失败','error');
-      $('hlMsg').textContent = '无法初始化 Hyperliquid 候选筛选：' + error.message + '。你仍可手动添加已知地址。';
+      $('hlMsg').textContent = '无法初始化 Hyperliquid 候选筛选：' + error.message + '。请检查浏览器本地存储权限。';
     }
   }
-  $('hlAdd').addEventListener('click',() => {
+  $('hlAdd').addEventListener('click',async () => {
     const address = $('hlAddress').value.trim().toLowerCase();
     if (!validAddress(address)) { $('hlMsg').textContent = '地址格式错误：需要 0x 开头的 42 位地址。'; return; }
-    addManualAddress(address).catch(error => { $('hlMsg').textContent = error.message; });
+    try { await init(); await addManualAddress(address); } catch (error) { $('hlMsg').textContent = error.message; }
   });
   $('hlAddress').addEventListener('keydown',event => { if (event.key === 'Enter') $('hlAdd').click(); });
   $('hlDiscover').addEventListener('click',async () => {
     try {
+      await init();
       await loadLeaderboard(true);
       status('开始筛选候选池','busy');
       scheduleDiscovery(0);
@@ -383,22 +397,18 @@
   $('hlRefresh').addEventListener('click',() => { scanTopPositions(); scanFills(); });
   document.addEventListener('visibilitychange',() => {
     if (!document.hidden && !panel.hidden) {
-      scanTopPositions();
-      scanFills();
-      scheduleDiscovery(0);
+      init().then(() => { scanTopPositions(); scanFills(); scheduleDiscovery(0); });
     }
   });
   window.addEventListener('hashchange',() => {
     if (location.hash === '#/whales') {
-      scanTopPositions();
-      scanFills();
-      scheduleDiscovery(0);
+      init().then(() => { scanTopPositions(); scanFills(); scheduleDiscovery(0); });
     }
   });
   setInterval(scanTopPositions,POSITION_INTERVAL);
   setInterval(scanFills,FILL_INTERVAL);
   $('hlTracked').textContent = '0';
   $('hlWhales').textContent = '0';
-  status('正在初始化…','busy');
-  init();
+  status('等待进入巨鲸页面…','idle');
+  if (location.hash === '#/whales' || !panel.hidden) init();
 })();
