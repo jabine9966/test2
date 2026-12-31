@@ -106,7 +106,7 @@
     const db=await hlDb(),qualified=db.filter(x=>Number(x.notional)>500000).sort((a,b)=>Number(b.notional)-Number(a.notional)).slice(0,30);
     let hl=rows('hlPositions').filter(r=>r.length>3&&/^\d+$/.test(r[0])).map(r=>({side:/做多/.test(r[2])?'LONG':'SHORT',notional:n(r[3])||0}));
     if(!hl.length)hl=qualified.map(x=>({side:x.side,notional:Number(x.notional)||0}));
-    const fills=rows('hlFills').filter(r=>r.length>3&&r[0]&&!/暂无|等待/.test(r.join(' ')));
+    const fillRows=rows('hlFills').filter(r=>r.length>3&&r[0]&&!/暂无|等待/.test(r.join(' ')));
     const signals=signal&&Array.isArray(signal.records)?signal.records:[];
     const a=analyse(m,hl);
     const coverage=[
@@ -149,7 +149,7 @@
       '<div><span>Hyperliquid前30账户</span><b>'+hl.length+' 个</b></div><div><span>多头/空头名义价值</span><b>$'+Math.round(a.longs).toLocaleString('en-US')+' / $'+Math.round(a.shorts).toLocaleString('en-US')+'</b></div>'+
       '<div><span>候选池合格缓存</span><b>'+qualified.length+' 个</b></div><div><span>TraderSpy快照</span><b>'+(whale&&whale.ts?esc(time(whale.ts)):'暂无')+'</b></div></div>'+
       '<p>TraderSpy总览：'+esc(whaleMarket?('当前持仓 '+(whaleMarket.openPositions??'—')+'；已实现盈亏 '+(whaleMarket.realizedPnl??'—')+'；胜率 '+(whaleMarket.winRate??'—')):'尚无已保存的聪明钱总览')+'。</p>'+
-      '<p>Hyperliquid成交表读取 '+fills.length+' 行；本机成交缓存 '+Object.values(fills.length?{}:fills).length+' 个缓存分组，持仓快照覆盖 '+Object.keys(snap).length+' 个地址。账户级数据只覆盖已发现候选池，不代表全市场完整账户。</p></section>'+
+      '<p>Hyperliquid成交表读取 '+fillRows.length+' 行；本机成交缓存 '+Object.values(fills).reduce((s,x)=>s+(Array.isArray(x.rows)?x.rows.length:0),0)+' 笔，持仓快照覆盖 '+Object.keys(snap).length+' 个地址。账户级数据只覆盖已发现候选池，不代表全市场完整账户。</p></section>'+
       '<section class="report-section"><h3>五、综合分析与行情预判</h3><p><b>当前倾向：'+esc(a.bias)+'（评分 '+a.score+'/7）</b></p><ul>'+a.why.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p>'+esc(a.forecast)+'</p><p>若市场或大户多空比极端拥挤，应防范反向挤仓；任何方向都需要价格与成交/OI确认。</p></section>'+
       '<section class="report-section"><h3>六、交易计划与限价单指令</h3>'+order+'</section>'+
       '<section class="report-section"><h3>七、近期交易信号</h3>'+(recent.length?'<ul>'+recent.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>暂无可读取的近期信号记录。</p>')+'</section>'+
