@@ -128,7 +128,7 @@
       const q = n(oRow.oiCcy);
       total += q * op; base += q; count++; markSource('okxOi', true);
     } else markSource('okxOi', false, tasks[3].reason || tasks[4].reason || 'Missing mark/OI');
-    if (count) {
+    if (count === 3) {
       const now = Date.now(), bucket = Math.floor(now / 300000) * 300000;
       state.latest.oi = { usd: total, coins: base, venues: count, updatedAt: now };
       if (!state.lastOiBucket || bucket > state.lastOiBucket) {
@@ -136,7 +136,7 @@
         state.lastOiBucket = bucket;
         state.oi = state.oi.slice(-25);
       }
-    }
+    } else { state.latest.oi = null; }
     render();
   }
   async function pollFunding() {
@@ -158,8 +158,8 @@
     const o = results[2].status === 'fulfilled' ? results[2].value.data?.[0] : null;
     if (o && o.fundingRate != null) { rates.push({venue:'OKX',rate:n(o.fundingRate)}); markSource('okxFunding',true); }
     else markSource('okxFunding',false,results[2].reason || 'Funding unavailable');
-    // 不伪装为精确 OI 加权：各交易所 OI 独立取得；综合值仅对可用来源等权平均。
-    state.latest.funding = { rates, average: rates.length ? rates.reduce((s,x)=>s+x.rate,0)/rates.length : null, updatedAt: Date.now() };
+    // 各交易所结算周期和费率定义可能不同，不计算误导性的跨平台简单均值。
+    state.latest.funding = { rates, average: null, updatedAt: Date.now() };
     render();
   }
   async function pollRatio() {
