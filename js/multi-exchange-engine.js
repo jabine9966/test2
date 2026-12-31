@@ -226,10 +226,10 @@
     const flowReady=coverage>=900000;
     set('mxFlowCount',flowReady?String(a.flow.count):'样本未满 15 分钟');set('mxBuyShare',flowReady?(bs*100).toFixed(1)+'%':'—');set('mxSellShare',flowReady?((1-bs)*100).toFixed(1)+'%':'—');
     set('mxBuyUsd',flowReady?money(a.flow.buy):'—');set('mxSellUsd',flowReady?money(a.flow.sell):'—');set('mxNetUsd',flowReady?money(a.flow.buy-a.flow.sell):'—');
-    const fill=qs('mxFlowBuy');if(fill)fill.style.width=(bs*100)+'%';
-    set('mxBigCount',String(a.big.count));set('mxBigBuy',money(a.big.buy));set('mxBigSell',money(a.big.sell));\n    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
+    const fill=qs('mxFlowBuy');if(fill)fill.style.width=flowReady?(bs*100)+'%':'0%';
+    set('mxBigCount',coverage>=CFG.windowMs?String(a.big.count):'2h 样本采集中');set('mxBigBuy',coverage>=CFG.windowMs?money(a.big.buy):'—');set('mxBigSell',coverage>=CFG.windowMs?money(a.big.sell):'—');\n    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
     for(const k of ['5m','15m','2h']){const w=a.big.wins[k],ready=coverage>=(k==='5m'?300000:k==='15m'?900000:CFG.windowMs);for(const f of ['count','total','buy','sell','share']){const e=qs('mxBig'+k+f);if(e)e.textContent=!ready?'采样中':f==='count'?String(w.count):f==='share'?(w.share==null?'—':(w.share*100).toFixed(1)+'%'):money(w[f]);}}
-    set('mxTakerRatio',total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'—');
+    set('mxTakerRatio',flowReady&&total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'采样中');
     const r=state.latest.ratio;set('mxBybitRatio',r?(r.ratio.toFixed(3)+'（多/空）'):'Bybit 数据等待中');
     set('mxLongShare',r?(r.long*100).toFixed(1)+'%':'—');set('mxShortShare',r?(r.short*100).toFixed(1)+'%':'—');
     const f=state.latest.funding;set('mxFundingAvg',f&&f.rates.length?'分别列示':'—');
