@@ -388,7 +388,7 @@
                 <div class="mx-share"><div id="mxFlowBuy"></div></div>
                 <div class="mx-stats"><div><span>主动买入占比</span><b id="mxBuyShare">—</b></div><div><span>主动卖出占比</span><b id="mxSellShare">—</b></div><div><span>主动买入额</span><b id="mxBuyUsd">—</b></div><div><span>主动卖出额</span><b id="mxSellUsd">—</b></div><div><span>净主动成交额</span><b id="mxNetUsd">—</b></div><div><span>买/卖额比</span><b id="mxTakerRatio">—</b></div></div>
                 <div class="mx-subhead"><strong>大额成交（单笔 ≥ 50,000 USDT）</strong><span id="mxBigCount">—</span></div>
-                <div class="mx-stats"><div><span>大额主动买入</span><b id="mxBigBuy">—</b></div><div><span>大额主动卖出</span><b id="mxBigSell">—</b></div></div>
+                <div class="mx-stats"><div><span>大额主动买入</span><b id="mxBigBuy">—</b></div><div><span>大额主动卖出</span><b id="mxBigSell">—</b></div></div><div class="mx-subhead"><strong>大额成交额走势</strong><span>最近 2 小时 · 5 分钟一格</span></div><div class="mx-chart" id="mxBigChart"></div>
                 <div class="table-scroll"><table class="big-table"><thead><tr><th>周期</th><th>笔数</th><th>合计</th><th>主动买</th><th>主动卖</th><th>买占比</th></tr></thead><tbody>
                   <tr><th>5 分钟</th><td id="mxBig5mcount">—</td><td id="mxBig5mtotal">—</td><td id="mxBig5mbuy">—</td><td id="mxBig5msell">—</td><td id="mxBig5mshare">—</td></tr>
                   <tr><th>15 分钟</th><td id="mxBig15mcount">—</td><td id="mxBig15mtotal">—</td><td id="mxBig15mbuy">—</td><td id="mxBig15msell">—</td><td id="mxBig15mshare">—</td></tr>
@@ -398,7 +398,7 @@
               <article class="panel mx-card">
                 <div class="panel-head"><div><h2>多空与资金费率</h2><p>只展示接口真实支持且可解释的指标</p></div><span class="chip-soft">来源透明</span></div>
                 <div class="mx-stats"><div><span>资金费率（分别比较）</span><b id="mxFundingAvg">—</b></div><div><span>Bybit 账户多空比</span><b id="mxBybitRatio">—</b></div><div><span>Bybit 多头账户占比</span><b id="mxLongShare">—</b></div><div><span>Bybit 空头账户占比</span><b id="mxShortShare">—</b></div></div>
-                <p class="mx-note" id="mxFundingRows">等待各交易所资金费率。</p>
+                <p class="mx-note" id="mxFundingRows">等待各交易所资金费率。</p><p class="mx-note">资金费率保留各平台原始值；结算周期可能不同，不直接求平均，避免把不同周期的费率当作同一口径。</p>
                 <p class="mx-note">说明：Hyperliquid 与 OKX 未提供与 Bybit 完全等价的公开全市场账户多空比，因此不伪造三家综合账户多空比。主动买卖比例由三家逐笔成交统一计算。</p>
                 <p class="mx-note" id="mxTradeCoverage">成交样本覆盖范围等待初始化。</p>
                 <p class="mx-note" id="mxSourceStatus">正在检查数据源状态…</p>
