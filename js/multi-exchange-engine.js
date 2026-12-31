@@ -175,7 +175,8 @@
   }
   function aggregate(now) {
     const from = now - CFG.windowMs, buckets = Array.from({length:24},(_,i)=>({t:from+i*300000,buy:0,sell:0}));
-    let buy15=0,sell15=0,buy5=0,sell5=0,buy60=0,sell60=0,buyBig=0,sellBig=0,bigCount=0;\n    const bigBuckets = new Array(24).fill(0);
+    let buy15=0,sell15=0,buy5=0,sell5=0,buy60=0,sell60=0,buyBig=0,sellBig=0,bigCount=0;
+    const bigBuckets = new Array(24).fill(0);
     for (const x of state.trades) {
       if (x.t < from) continue;
       const ix = Math.max(0,Math.min(23,Math.floor((x.t-from)/300000)));
@@ -227,7 +228,8 @@
     set('mxFlowCount',flowReady?String(a.flow.count):'样本未满 15 分钟');set('mxBuyShare',flowReady?(bs*100).toFixed(1)+'%':'—');set('mxSellShare',flowReady?((1-bs)*100).toFixed(1)+'%':'—');
     set('mxBuyUsd',flowReady?money(a.flow.buy):'—');set('mxSellUsd',flowReady?money(a.flow.sell):'—');set('mxNetUsd',flowReady?money(a.flow.buy-a.flow.sell):'—');
     const fill=qs('mxFlowBuy');if(fill)fill.style.width=flowReady?(bs*100)+'%':'0%';
-    set('mxBigCount',coverage>=CFG.windowMs?String(a.big.count):'2h 样本采集中');set('mxBigBuy',coverage>=CFG.windowMs?money(a.big.buy):'—');set('mxBigSell',coverage>=CFG.windowMs?money(a.big.sell):'—');\n    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
+    set('mxBigCount',coverage>=CFG.windowMs?String(a.big.count):'2h 样本采集中');set('mxBigBuy',coverage>=CFG.windowMs?money(a.big.buy):'—');set('mxBigSell',coverage>=CFG.windowMs?money(a.big.sell):'—');
+    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
     for(const k of ['5m','15m','2h']){const w=a.big.wins[k],ready=coverage>=(k==='5m'?300000:k==='15m'?900000:CFG.windowMs);for(const f of ['count','total','buy','sell','share']){const e=qs('mxBig'+k+f);if(e)e.textContent=!ready?'采样中':f==='count'?String(w.count):f==='share'?(w.share==null?'—':(w.share*100).toFixed(1)+'%'):money(w[f]);}}
     set('mxTakerRatio',flowReady&&total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'采样中');
     const r=state.latest.ratio;set('mxBybitRatio',r?(r.ratio.toFixed(3)+'（多/空）'):'Bybit 数据等待中');
