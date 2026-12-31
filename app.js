@@ -1376,7 +1376,7 @@
     if (whalesLoaded) return;
     whalesLoaded = true;
     const s = document.createElement('script');
-    s.src = 'whales.js?v=20261231p9';
+    s.src = 'whales.js?v=20261231e';
     s.async = true;
     document.head.appendChild(s);
   }
