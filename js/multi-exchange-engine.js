@@ -427,7 +427,7 @@
     set('mxLongShare',r?(r.long*100).toFixed(1)+'%':'—');set('mxShortShare',r?(r.short*100).toFixed(1)+'%':'—');
     const f=state.latest.funding;set('mxFundingAvg',f&&f.rates.length?'分别列示':'—');
     set('mxFundingRows',f&&f.rates.length?f.rates.map(x=>x.venue+' '+(x.rate*100).toFixed(4)+'%').join(' · '):'等待资金费率数据');
-    set('mxTradeCoverage','逐笔历史回补：OKX '+state.backfill.okxTrades+'；Bybit/Hyperliquid 仅接口可返回的最近成交。当前各源覆盖：HL '+(cov.Hyperliquid.oldest?new Date(cov.Hyperliquid.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；Bybit '+(cov.Bybit.oldest?new Date(cov.Bybit.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；OKX '+(cov.OKX.oldest?new Date(cov.OKX.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起。完整 2h 指标只有三家均覆盖时才显示。');
+    set('mxTradeCoverage','逐笔历史回补：OKX '+state.backfill.okxTrades+'；Bybit 仅公开接口最近最多 1,000 笔；Hyperliquid 使用 WebSocket 实时推送及订阅初始快照，断线时 REST 兜底。两者均不代表任意历史区间完整回补。当前各源覆盖：HL '+(cov.Hyperliquid.oldest?new Date(cov.Hyperliquid.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；Bybit '+(cov.Bybit.oldest?new Date(cov.Bybit.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起；OKX '+(cov.OKX.oldest?new Date(cov.OKX.oldest).toLocaleTimeString('zh-CN',{hour12:false}):'无')+' 起。完整 2h 指标只有三家均覆盖时才显示。');
     set('mxSourceStatus',Object.entries(state.latest.sources).map(([k,v])=>k+':'+(v.ok?'正常':'异常')).join(' · ')||'正在连接');
   }
   function connectHlWs(){
