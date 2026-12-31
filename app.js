@@ -1269,10 +1269,12 @@
     if (state.paused) return;
     lastEventAt = Date.now();
     RadarEngine.start((type, snap) => { lastEventAt = Date.now(); onServerData(snap); });
+    if (window.RadarMultiExchange) window.RadarMultiExchange.start();
   }
 
   function closeStream() {
     RadarEngine.stop();
+    if (window.RadarMultiExchange) window.RadarMultiExchange.stop();
   }
 
   function pauseFeed() {
