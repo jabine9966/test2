@@ -175,7 +175,7 @@
   }
   function aggregate(now) {
     const from = now - CFG.windowMs, buckets = Array.from({length:24},(_,i)=>({t:from+i*300000,buy:0,sell:0}));
-    let buy15=0,sell15=0,buy5=0,sell5=0,buy60=0,sell60=0,buyBig=0,sellBig=0,bigCount=0;
+    let buy15=0,sell15=0,buy5=0,sell5=0,buy60=0,sell60=0,buyBig=0,sellBig=0,bigCount=0;\n    const bigBuckets = new Array(24).fill(0);
     for (const x of state.trades) {
       if (x.t < from) continue;
       const ix = Math.max(0,Math.min(23,Math.floor((x.t-from)/300000)));
@@ -183,7 +183,7 @@
       if(x.t>=now-900000){if(x.buy)buy15+=x.usd;else sell15+=x.usd;}
       if(x.t>=now-300000){if(x.buy)buy5+=x.usd;else sell5+=x.usd;}
       if(x.t>=now-3600000){if(x.buy)buy60+=x.usd;else sell60+=x.usd;}
-      if(x.usd>=CFG.bigUsd){bigCount++;if(x.buy)buyBig+=x.usd;else sellBig+=x.usd;}
+      if(x.usd>=CFG.bigUsd){bigCount++;bigBuckets[ix]+=x.usd;if(x.buy)buyBig+=x.usd;else sellBig+=x.usd;}
     }
     let cum=0;
     const series=buckets.map(b=>{const delta=b.buy-b.sell;cum+=delta;return {...b,delta,cvd:cum};});
@@ -193,7 +193,7 @@
       const b=xs.filter(x=>x.buy).reduce((s,x)=>s+x.usd,0),s=xs.filter(x=>!x.buy).reduce((v,x)=>v+x.usd,0);
       wins[k]={count:xs.length,total:b+s,buy:b,sell:s,share:b+s?b/(b+s):null};
     }
-    return {series,cvd:cum,windows:{'5m':buy5-sell5,'15m':buy15-sell15,'1h':buy60-sell60},flow:{buy:buy15,sell:sell15,count:state.trades.filter(x=>x.t>=now-900000).length},big:{count:bigCount,buy:buyBig,sell:sellBig,wins}};
+    return {series,cvd:cum,windows:{'5m':buy5-sell5,'15m':buy15-sell15,'1h':buy60-sell60},flow:{buy:buy15,sell:sell15,count:state.trades.filter(x=>x.t>=now-900000).length},big:{count:bigCount,buy:buyBig,sell:sellBig,wins,series:bigBuckets}};
   }
   const fmt = v => {
     if(v==null||!Number.isFinite(v))return '—';
@@ -226,7 +226,7 @@
     set('mxFlowCount',String(a.flow.count));set('mxBuyShare',(bs*100).toFixed(1)+'%');set('mxSellShare',((1-bs)*100).toFixed(1)+'%');
     set('mxBuyUsd',money(a.flow.buy));set('mxSellUsd',money(a.flow.sell));set('mxNetUsd',money(a.flow.buy-a.flow.sell));
     const fill=qs('mxFlowBuy');if(fill)fill.style.width=(bs*100)+'%';
-    set('mxBigCount',String(a.big.count));set('mxBigBuy',money(a.big.buy));set('mxBigSell',money(a.big.sell));
+    set('mxBigCount',String(a.big.count));set('mxBigBuy',money(a.big.buy));set('mxBigSell',money(a.big.sell));\n    const mb=qs('mxBigChart');if(mb)mb.innerHTML=lineSvg(a.big.series,'#f0b90b');
     for(const k of ['5m','15m','2h']){const w=a.big.wins[k];for(const f of ['count','total','buy','sell','share']){const e=qs('mxBig'+k+f);if(e)e.textContent=f==='count'?String(w.count):f==='share'?(w.share==null?'—':(w.share*100).toFixed(1)+'%'):money(w[f]);}}
     set('mxTakerRatio',total?(a.flow.buy/Math.max(a.flow.sell,1e-9)).toFixed(3):'—');
     const r=state.latest.ratio;set('mxBybitRatio',r?(r.ratio.toFixed(3)+'（多/空）'):'Bybit 数据等待中');
