@@ -3,7 +3,7 @@
  * 行情数据由页面直接请求 Binance，属于跨域请求，这里不拦截、不缓存，保证数据始终是实时的。
  * 发布新版本时修改 CACHE 名称，旧缓存会在激活时自动清理。
  */
-const CACHE = 'radar-pwa-20270101b';
+const CACHE = 'radar-pwa-20270101c';
 const SHELL = [
   './',
   './index.html',
@@ -15,7 +15,6 @@ const SHELL = [
   './hyperliquid.js',
   './report.js',
   './js/engine.js',
-  './js/multi-exchange-engine.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
