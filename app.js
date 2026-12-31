@@ -1355,7 +1355,7 @@
   }
 
   /* ---------- 页面栏目（选项卡） ---------- */
-  const TABS = ['decision', 'market', 'whales', 'settings'];
+  const TABS = ['decision', 'market', 'report', 'whales', 'settings'];
   function tabFromHash() {
     const m = /^#\/([a-z-]+)/.exec(location.hash || '');
     let t = m ? m[1] : '';
@@ -1534,7 +1534,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20261231d';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20261231g';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
