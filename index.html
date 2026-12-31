@@ -13,7 +13,7 @@
   <meta name="description" content="基于 Binance U本位永续合约公共实时行情接口的 SOL 永续逐笔成交与技术分析仪表盘。">
   <title>逐笔雷达 · SOL 永续实时成交仪表盘</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0b90b'/%3E%3Cpath d='M6 17h5l3-8 4 14 3-6h5' fill='none' stroke='%23070a0f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261231g">
+  <link rel="stylesheet" href="styles.css?v=20270101a">
 </head>
 <body data-conn="connecting">
   <header class="topbar">
@@ -148,6 +148,8 @@
       <!-- ============ 02 市场数据 ============ -->
       <section class="tab-panel" id="panel-market" role="tabpanel" aria-label="市场数据" hidden>
         <div class="shell">
+          <section class="deriv-module binance-deriv" aria-label="Binance 衍生数据">
+            <div class="deriv-module-head"><div><span class="kicker">BINANCE PERPETUAL DATA</span><h2>Binance 衍生数据</h2><p>数据源：Binance SOLUSDT U本位永续 · 保留原有采集、计算与刷新逻辑</p></div><span class="chip-soft">独立数据链路</span></div>
           <section class="oi-section" aria-label="持仓量">
             <article class="panel oi-panel" data-oi-panel>
               <div class="panel-head">
@@ -358,6 +360,50 @@
                 <div class="ls-signal-row"><span class="ls-signal-key">人群拥挤度</span><strong id="lsCrowd">—</strong></div>
               </div>
             </article>
+          </section>
+
+          </section>
+
+          <section class="deriv-module multi-deriv" aria-label="多交易所综合衍生数据">
+            <div class="deriv-module-head">
+              <div><span class="kicker">CROSS-EXCHANGE PERPETUAL DATA</span><h2>多交易所综合衍生数据</h2><p>Hyperliquid + Bybit + OKX · SOL 永续 · 同口径换算为 USDT 后汇总</p></div>
+              <span class="chip-soft" id="mxUpdated">等待连接</span>
+            </div>
+            <div class="mx-grid">
+              <article class="panel mx-card">
+                <div class="panel-head"><div><h2>综合持仓量 OI</h2><p>三家交易所 SOL 永续名义价值求和</p></div><span class="chip-soft">USDT</span></div>
+                <div class="mx-primary"><strong id="mxOiValue">—</strong><span>综合 OI 名义价值</span></div>
+                <div class="mx-stats"><div><span>对应 SOL 数量</span><b id="mxOiCoins">—</b></div><div><span>近 1 小时变化</span><b id="mxOi1h">样本累积中</b></div><div><span>近 2 小时变化</span><b id="mxOi2h">尚未覆盖完整 2 小时</b></div></div>
+                <div class="mx-chart" id="mxOiChart"></div><p class="mx-note" id="mxOiCoverage">等待 OI 数据采样。</p>
+              </article>
+              <article class="panel mx-card">
+                <div class="panel-head"><div><h2>综合 CVD 与差值</h2><p>三家逐笔成交统一换算 USDT · 主动买入额 − 主动卖出额</p></div><span class="chip-soft">5 分钟聚合</span></div>
+                <div class="mx-stats four"><div><span>CVD（2h）</span><b id="mxCvdValue">—</b></div><div><span>5 分钟差值</span><b id="mxCvd5">—</b></div><div><span>15 分钟差值</span><b id="mxCvd15">—</b></div><div><span>1 小时差值</span><b id="mxCvd60">—</b></div></div>
+                <div class="mx-chart" id="mxCvdChart"></div><div class="mx-bars" id="mxCvdBars"></div>
+                <p class="mx-note">按成交发生时间聚合；正值代表主动买入额占优，负值代表主动卖出额占优。</p>
+              </article>
+              <article class="panel mx-card">
+                <div class="panel-head"><div><h2>综合主动买卖力量</h2><p>最近 15 分钟 · 按成交额统计</p></div><span class="chip-soft">三家合并</span></div>
+                <div class="mx-primary"><strong id="mxFlowCount">—</strong><span>窗口内成交笔数</span></div>
+                <div class="mx-share"><div id="mxFlowBuy"></div></div>
+                <div class="mx-stats"><div><span>主动买入占比</span><b id="mxBuyShare">—</b></div><div><span>主动卖出占比</span><b id="mxSellShare">—</b></div><div><span>主动买入额</span><b id="mxBuyUsd">—</b></div><div><span>主动卖出额</span><b id="mxSellUsd">—</b></div><div><span>净主动成交额</span><b id="mxNetUsd">—</b></div><div><span>买/卖额比</span><b id="mxTakerRatio">—</b></div></div>
+                <div class="mx-subhead"><strong>大额成交（单笔 ≥ 50,000 USDT）</strong><span id="mxBigCount">—</span></div>
+                <div class="mx-stats"><div><span>大额主动买入</span><b id="mxBigBuy">—</b></div><div><span>大额主动卖出</span><b id="mxBigSell">—</b></div></div>
+                <div class="table-scroll"><table class="big-table"><thead><tr><th>周期</th><th>笔数</th><th>合计</th><th>主动买</th><th>主动卖</th><th>买占比</th></tr></thead><tbody>
+                  <tr><th>5 分钟</th><td id="mxBig5mcount">—</td><td id="mxBig5mtotal">—</td><td id="mxBig5mbuy">—</td><td id="mxBig5msell">—</td><td id="mxBig5mshare">—</td></tr>
+                  <tr><th>15 分钟</th><td id="mxBig15mcount">—</td><td id="mxBig15mtotal">—</td><td id="mxBig15mbuy">—</td><td id="mxBig15msell">—</td><td id="mxBig15mshare">—</td></tr>
+                  <tr><th>2 小时</th><td id="mxBig2hcount">—</td><td id="mxBig2htotal">—</td><td id="mxBig2hbuy">—</td><td id="mxBig2hsell">—</td><td id="mxBig2hshare">—</td></tr>
+                </tbody></table></div>
+              </article>
+              <article class="panel mx-card">
+                <div class="panel-head"><div><h2>多空与资金费率</h2><p>只展示接口真实支持且可解释的指标</p></div><span class="chip-soft">来源透明</span></div>
+                <div class="mx-stats"><div><span>三家资金费率均值</span><b id="mxFundingAvg">—</b></div><div><span>Bybit 账户多空比</span><b id="mxBybitRatio">—</b></div><div><span>Bybit 多头账户占比</span><b id="mxLongShare">—</b></div><div><span>Bybit 空头账户占比</span><b id="mxShortShare">—</b></div></div>
+                <p class="mx-note" id="mxFundingRows">等待各交易所资金费率。</p>
+                <p class="mx-note">说明：Hyperliquid 与 OKX 未提供与 Bybit 完全等价的公开全市场账户多空比，因此不伪造三家综合账户多空比。主动买卖比例由三家逐笔成交统一计算。</p>
+                <p class="mx-note" id="mxTradeCoverage">成交样本覆盖范围等待初始化。</p>
+                <p class="mx-note" id="mxSourceStatus">正在检查数据源状态…</p>
+              </article>
+            </div>
           </section>
 
           <!-- 指标快照（原技术分析页迁入） -->
@@ -638,6 +684,7 @@
   </nav>
 
   <script src="js/engine.js?v=20261231p9" defer></script>
+  <script src="js/multi-exchange-engine.js?v=20270101a" defer></script>
   <script src="tech.js?v=20261231p8" defer></script>
   <script src="signals.js?v=20261231p8" defer></script>
   <script src="app.js?v=20261231g" defer></script>
