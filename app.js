@@ -1422,11 +1422,12 @@
     { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
     { id: 'snapshot', label: 'TraderSpy 巨鲸快照', keys: [WHALE_SNAP_KEY] },
     { id: 'hyperliquid', label: 'Hyperliquid 账户、持仓快照与成交', keys: [HL_ACCOUNT_STORE, HL_SNAPSHOT_STORE, HL_FILLS_STORE] },
+    { id: 'multiExchange', label: '多交易所历史成交与 OI 数据', idb: true },
     { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
     { id: 'settings', label: '应用偏好', keys: [SETTINGS_KEY] },
     { id: 'offline', label: '离线应用文件', cache: true },
   ];
-  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'offline'];   // “清理缓存与记录”包含的条目
+  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'multiExchange', 'offline'];   // “清理缓存与记录”包含的条目
 
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
@@ -1480,7 +1481,10 @@
   async function clearDataItems(items) {
     for (const it of items) {
       if (it.cache) await clearOfflineCaches();
-      else removeKeys(it.keys);
+      else if (it.idb) {
+        if (window.RadarMultiExchange && window.RadarMultiExchange.clearStorage) await window.RadarMultiExchange.clearStorage();
+        else await new Promise(resolve => { const req = indexedDB.deleteDatabase('radar-multi-exchange-v1'); req.onsuccess = req.onerror = req.onblocked = resolve; });
+      } else removeKeys(it.keys);
     }
   }
   function finishClean(msg) {
@@ -1491,7 +1495,7 @@
     const box = $('stDataRows');
     if (!box) return;
     box.innerHTML = DATA_ITEMS.map((it) => {
-      const size = it.cache ? '计算中…' : fmtBytes(keysBytes(it.keys));
+      const size = it.cache ? '计算中…' : it.idb ? 'IndexedDB（本机）' : fmtBytes(keysBytes(it.keys));
       return '<div class="st-row"><span>' + it.label + '</span><span class="st-row-end"><b data-size="' + it.id + '">' + size +
         '</b><button class="st-mini" type="button" data-clear="' + it.id + '">清除</button></span></div>';
     }).join('');
@@ -1524,7 +1528,7 @@
     finishClean('已清除「' + item.label + '」，正在刷新…');
   }
   async function cleanCache() {
-    if (!confirm('清理信号记录、巨鲸快照和离线文件？会保留 TraderSpy 密钥和显示设置。此操作不可撤销。')) return;
+    if (!confirm('清理信号记录、巨鲸快照、多交易所历史数据和离线文件？会保留 TraderSpy 密钥和应用偏好。此操作不可撤销。')) return;
     await clearDataItems(DATA_ITEMS.filter((i) => CACHE_CLEAN_IDS.includes(i.id)));
     finishClean('已清理缓存与记录，正在刷新…');
   }
@@ -1536,7 +1540,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20270101a';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20270101b';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
