@@ -104,11 +104,11 @@
   async function generate() {
     const m=market(),whale=json(KEYS.whales),signal=json(KEYS.signals),snap=json(KEYS.hlSnapshots)||{},fills=json(KEYS.hlFills)||{};
     const db=await hlDb(),qualified=db.filter(x=>Number(x.notional)>500000).sort((a,b)=>Number(b.notional)-Number(a.notional)).slice(0,30);
-    const hlPositionRows=rows('hlPositions').filter(r=>r.length>3&&/^\\d+$/.test(r[0]));
+    const hlPositionRows=rows('hlPositions').filter(r=>r.length>3&&/^\d+$/.test(r[0]));
     let hl=hlPositionRows.map(r=>({side:/做多/.test(r[2])?'LONG':'SHORT',notional:n(r[3])||0}));
     if(!hl.length)hl=qualified.map(x=>({side:x.side,notional:Number(x.notional)||0}));
     const fillRows=rows('hlFills').filter(r=>r.length>3&&r[0]&&!/暂无|等待/.test(r.join(' ')));
-    const eliteRows=rows('whEliteBody').filter(r=>r.length>3&&/^\\d+$/.test(r[0]));
+    const eliteRows=rows('whEliteBody').filter(r=>r.length>3&&/^\d+$/.test(r[0]));
     const cachedFills=Object.values(fills).flatMap(x=>Array.isArray(x.rows)?x.rows:[]).sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,20);
     const signals=signal&&Array.isArray(signal.records)?signal.records:[];
     const a=analyse(m,hl);
