@@ -1269,12 +1269,10 @@
     if (state.paused) return;
     lastEventAt = Date.now();
     RadarEngine.start((type, snap) => { lastEventAt = Date.now(); onServerData(snap); });
-    if (window.RadarMultiExchange) window.RadarMultiExchange.start();
   }
 
   function closeStream() {
     RadarEngine.stop();
-    if (window.RadarMultiExchange) window.RadarMultiExchange.stop();
   }
 
   function pauseFeed() {
@@ -1422,12 +1420,11 @@
     { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
     { id: 'snapshot', label: 'TraderSpy 巨鲸快照', keys: [WHALE_SNAP_KEY] },
     { id: 'hyperliquid', label: 'Hyperliquid 账户、持仓快照与成交', keys: [HL_ACCOUNT_STORE, HL_SNAPSHOT_STORE, HL_FILLS_STORE] },
-    { id: 'multiExchange', label: '多交易所历史成交与 OI 数据', idb: true },
     { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
     { id: 'settings', label: '应用偏好', keys: [SETTINGS_KEY] },
     { id: 'offline', label: '离线应用文件', cache: true },
   ];
-  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'multiExchange', 'offline'];   // “清理缓存与记录”包含的条目
+  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'offline'];   // “清理缓存与记录”包含的条目
 
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
@@ -1481,10 +1478,7 @@
   async function clearDataItems(items) {
     for (const it of items) {
       if (it.cache) await clearOfflineCaches();
-      else if (it.idb) {
-        if (window.RadarMultiExchange && window.RadarMultiExchange.clearStorage) await window.RadarMultiExchange.clearStorage();
-        else await new Promise(resolve => { const req = indexedDB.deleteDatabase('radar-multi-exchange-v1'); req.onsuccess = req.onerror = req.onblocked = resolve; });
-      } else removeKeys(it.keys);
+      else removeKeys(it.keys);
     }
   }
   function finishClean(msg) {
@@ -1540,7 +1534,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20270101b';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20270101c';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
