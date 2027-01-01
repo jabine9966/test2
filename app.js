@@ -1248,6 +1248,8 @@
     if (src.ticker && src.ticker.fails >= 4) setConn('offline', '行情中断 · 接口重试中');
     else if (snap.coverage && snap.coverage.tradesComplete === false) {
       setConn('connecting', snap.coverage.tradesUpdatedAt ? '成交数据完整性待确认' : '正在恢复成交数据');
+    } else if (snap.coverage && snap.coverage.persistenceAvailable === false) {
+      setConn('live', '实时连接 · 本机断点存储不可用');
     } else setConn('live', '实时连接');
 
     if (snap.price) applyTicker({ o: snap.price.open, h: snap.price.high, l: snap.price.low, c: snap.price.last });
