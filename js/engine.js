@@ -539,7 +539,7 @@ async function restoreDerivatives() {
       store.trades = await loadRecentTrades(now - WIN_2H);
       store.trades.sort((a, b) => a.id - b.id);
       store.lastAggId = checkpoint.lastAggId;
-      store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= now - WIN_2H + 2 * 60 * 1000;
+      store.coverage.tradesComplete = checkpoint.tradesComplete === true;
       store.coverage.tradesUpdatedAt = checkpoint.savedAt;
     }
   } catch (e) {
@@ -597,11 +597,13 @@ function normTrade(r) {
 async function seedTrades() {
   const start = Date.now() - WIN_2H;
   const byId = new Map();
+  let truncated = false;
   let rows = await getJson(`/fapi/v1/aggTrades?symbol=${SYMBOL}&startTime=${start}&limit=1000`);
   if (!Array.isArray(rows)) throw new Error('bad aggTrades payload');
   for (let page = 0; ; page++) {
     for (const r of rows) byId.set(r.a, normTrade(r));
-    if (rows.length < 1000 || page > 200) break;
+    if (rows.length < 1000) break;
+    if (page >= 200) { truncated = true; break; }
     const fromId = rows[rows.length - 1].a + 1;
     rows = await getJson(`/fapi/v1/aggTrades?symbol=${SYMBOL}&fromId=${fromId}&limit=1000`);
     if (!Array.isArray(rows)) throw new Error('bad aggTrades payload');
@@ -610,8 +612,8 @@ async function seedTrades() {
   if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
   store.lastAggId = store.trades.length ? store.trades[store.trades.length - 1].id : 0;
   store.coverage.tradesUpdatedAt = Date.now();
-  store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= Date.now() - WIN_2H + 2 * 60 * 1000;
-  await persistTradeBatch(store.trades, { lastAggId: store.lastAggId, savedAt: Date.now() }, true).catch((e) => {
+  store.coverage.tradesComplete = !truncated && store.trades.length < MAX_TRADE_RECORDS;
+  await persistTradeBatch(store.trades, { lastAggId: store.lastAggId, savedAt: Date.now(), tradesComplete: store.coverage.tradesComplete }, true).catch((e) => {
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
@@ -621,11 +623,12 @@ async function pollTrades() {
   if (!store.lastAggId) { await seedTrades(); return; }
   let fromId = store.lastAggId + 1;
   const added = [];
+  let reachedTail = false;
   for (let page = 0; page < 20; page++) {
     const rows = await getJson(`/fapi/v1/aggTrades?symbol=${SYMBOL}&fromId=${fromId}&limit=1000`);
     if (!Array.isArray(rows)) throw new Error('bad aggTrades payload');
     for (const r of rows) if (r.a > store.lastAggId) added.push(normTrade(r));
-    if (rows.length < 1000) break;
+    if (rows.length < 1000) { reachedTail = true; break; }
     fromId = rows[rows.length - 1].a + 1;
   }
   if (added.length) {
@@ -638,8 +641,8 @@ async function pollTrades() {
   if (i) store.trades.splice(0, i);
   if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
   store.coverage.tradesUpdatedAt = Date.now();
-  store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= cutoff + 2 * 60 * 1000;
-  await persistTradeBatch(added, { lastAggId: store.lastAggId, savedAt: Date.now() }, false).catch((e) => {
+  store.coverage.tradesComplete = reachedTail && store.trades.length < MAX_TRADE_RECORDS;
+  await persistTradeBatch(added, { lastAggId: store.lastAggId, savedAt: Date.now(), tradesComplete: store.coverage.tradesComplete }, false).catch((e) => {
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
