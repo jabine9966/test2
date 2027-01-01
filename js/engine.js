@@ -538,6 +538,7 @@ async function restoreDerivatives() {
     if (checkpoint && checkpoint.lastAggId > 0 && checkpoint.savedAt > now - AGGTRADE_MAX_AGE) {
       store.trades = await loadRecentTrades(now - WIN_2H);
       store.trades.sort((a, b) => a.id - b.id);
+      if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
       store.lastAggId = checkpoint.lastAggId;
       store.coverage.tradesComplete = checkpoint.tradesComplete === true;
       store.coverage.tradesUpdatedAt = checkpoint.savedAt;
@@ -679,11 +680,13 @@ function bigWindow(now, ms, allQuote15m) {
 }
 
 function bigSpark(now) {
-  const start = now - WIN_2H;
-  const buckets = Array.from({ length: BIG_BUCKETS }, (_, i) => ({ t: start + i * BIG_BUCKET_MS, buy: 0, sell: 0 }));
+  const exactStart = now - WIN_2H;
+  const start = Math.floor(exactStart / BIG_BUCKET_MS) * BIG_BUCKET_MS;
+  const count = Math.ceil((now - start) / BIG_BUCKET_MS);
+  const buckets = Array.from({ length: count }, (_, i) => ({ t: start + i * BIG_BUCKET_MS, buy: 0, sell: 0 }));
   for (const x of store.trades) {
-    if (x.t < start || x.usd < BIG_USD) continue;
-    const idx = Math.min(BIG_BUCKETS - 1, Math.floor((x.t - start) / BIG_BUCKET_MS));
+    if (x.t < exactStart || x.usd < BIG_USD) continue;
+    const idx = Math.min(count - 1, Math.floor((x.t - start) / BIG_BUCKET_MS));
     if (x.buy) buckets[idx].buy += x.usd; else buckets[idx].sell += x.usd;
   }
   return buckets;
@@ -692,13 +695,14 @@ function bigSpark(now) {
 // CVD（累计成交量差）：每 5 分钟的主动买入额 − 主动卖出额，并按时间累计（窗口：最近 2 小时）
 const CVD_BUCKET_MS = 5 * 60 * 1000;
 function cvdSnapshot(now) {
-  const start = now - WIN_2H;
-  const N = Math.round(WIN_2H / CVD_BUCKET_MS);
+  const exactStart = now - WIN_2H;
+  const start = Math.floor(exactStart / CVD_BUCKET_MS) * CVD_BUCKET_MS;
+  const N = Math.ceil((now - start) / CVD_BUCKET_MS);
   const buy = new Array(N).fill(0), sell = new Array(N).fill(0);
   const from5 = now - 5 * 60 * 1000, from15 = now - WIN_15M, from60 = now - 60 * 60 * 1000;
   let d5 = 0, d15 = 0, d60 = 0;
   for (const x of store.trades) {
-    if (x.t < start) continue;
+    if (x.t < exactStart) continue;
     const idx = Math.min(N - 1, Math.floor((x.t - start) / CVD_BUCKET_MS));
     if (x.buy) buy[idx] += x.usd; else sell[idx] += x.usd;
     const sgn = x.buy ? x.usd : -x.usd;
