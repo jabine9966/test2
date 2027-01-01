@@ -616,6 +616,7 @@ async function seedTrades() {
   store.coverage.tradesUpdatedAt = Date.now();
   store.coverage.tradesComplete = !truncated && store.trades.length < MAX_TRADE_RECORDS;
   await persistTradeBatch(store.trades, { lastAggId: store.lastAggId, savedAt: Date.now(), tradesComplete: store.coverage.tradesComplete }, true).catch((e) => {
+    store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
@@ -645,6 +646,7 @@ async function pollTrades() {
   store.coverage.tradesUpdatedAt = Date.now();
   store.coverage.tradesComplete = reachedTail && store.trades.length < MAX_TRADE_RECORDS;
   await persistTradeBatch(added, { lastAggId: store.lastAggId, savedAt: Date.now(), tradesComplete: store.coverage.tradesComplete }, false).catch((e) => {
+    store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
@@ -827,6 +829,7 @@ async function pollLongShort() {
     },
   };
   await idbPutState('ls', store.ls).catch((e) => {
+    store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
@@ -884,6 +887,7 @@ async function pollOpenInterest() {
     },
   };
   await idbPutState('oi', store.oi).catch((e) => {
+    store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   });
 }
