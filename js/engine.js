@@ -452,7 +452,7 @@ const store = {
   oi: null,
   slowVersion: 0,   // 慢速数据（K 线、多空、持仓量）每次更新 +1，推送端据此决定是否整包下发
   sources: {},
-  coverage: { tradesComplete: false, tradesUpdatedAt: 0, restored: false, persistenceAvailable: false },
+  coverage: { tradesComplete: false, tradesUpdatedAt: 0, restored: false, persistenceAvailable: false, longShortGaps: null },
 };
 
 /* ---------- 衍生数据本地持久化 ---------- */
@@ -533,7 +533,11 @@ async function restoreDerivatives() {
   try {
     const [meta, oi, ls] = await Promise.all([idbGet('aggMeta'), idbGet('oi'), idbGet('ls')]);
     if (oi && oi.value) store.oi = oi.value;
-    if (ls && ls.value) store.ls = ls.value;
+    if (ls && ls.value) {
+      store.ls = ls.value;
+      store.coverage.longShortGaps = [store.ls.marketAcc, store.ls.topPos, store.ls.topAcc, store.ls.taker]
+        .reduce((sum, series) => sum + countFiveMinuteGaps(series, Date.now()), 0);
+    }
     const checkpoint = meta && meta.value;
     const now = Date.now();
     if (checkpoint && checkpoint.lastAggId > 0 && checkpoint.savedAt > now - AGGTRADE_MAX_AGE) {
@@ -814,6 +818,20 @@ function nearest(rows, target) {
 
 const pct = (a, b) => (a != null && b != null && b !== 0 ? ((a - b) / b) * 100 : null);
 
+function countFiveMinuteGaps(rows, now) {
+  const cutoff = now - 2 * 60 * 60 * 1000;
+  const recent = (rows || []).filter((r) => r.t >= cutoff && r.t <= now + 60 * 1000).sort((a, b) => a.t - b.t);
+  let gaps = 0;
+  for (let i = 1; i < recent.length; i++) {
+    const steps = Math.round((recent[i].t - recent[i - 1].t) / (5 * 60 * 1000));
+    if (steps > 1 && Math.abs((recent[i].t - recent[i - 1].t) - steps * 5 * 60 * 1000) <= 60 * 1000) gaps += steps - 1;
+  }
+  if (recent.length && now - recent[recent.length - 1].t > 10 * 60 * 1000) {
+    gaps += Math.max(1, Math.floor((now - recent[recent.length - 1].t) / (5 * 60 * 1000)) - 1);
+  }
+  return gaps;
+}
+
 async function pollLongShort() {
   const q = `symbol=${SYMBOL}&period=5m&limit=${SAMPLE_LIMIT}`;
   const base = '/bapi/futures/v1/public/future/data';
@@ -846,6 +864,8 @@ async function pollLongShort() {
       takerShare: taker.length ? taker[taker.length - 1].share : null,
     },
   };
+  store.coverage.longShortGaps = [store.ls.marketAcc, store.ls.topPos, store.ls.topAcc, store.ls.taker]
+    .reduce((sum, series) => sum + countFiveMinuteGaps(series, Date.now()), 0);
   await idbPutState('ls', store.ls).catch((e) => {
     store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
