@@ -1245,8 +1245,10 @@
     if (state.paused) return;
     syncClock(snap.ts);
     const src = snap.sources || {};
-    if (src.ticker && src.ticker.fails >= 4) setConn('offline', '行情中断 · 后端重试中');
-    else setConn('live', '实时连接');
+    if (src.ticker && src.ticker.fails >= 4) setConn('offline', '行情中断 · 接口重试中');
+    else if (snap.coverage && snap.coverage.tradesComplete === false) {
+      setConn('connecting', snap.coverage.tradesUpdatedAt ? '成交数据完整性待确认' : '正在恢复成交数据');
+    } else setConn('live', '实时连接');
 
     if (snap.price) applyTicker({ o: snap.price.open, h: snap.price.high, l: snap.price.low, c: snap.price.last });
     if (snap.flow) {
@@ -1534,7 +1536,7 @@
     finishClean('已清除全部本机数据，正在刷新…');
   }
   /* ---------- 版本更新 ---------- */
-  const APP_VERSION = '20270101c';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
+  const APP_VERSION = '20270102a';   // 发布新版本时同时修改：这里、sw.js 的 CACHE、version.json
   const VERSION_FILE = 'version.json';
   let remoteVersion = null;
 
