@@ -821,7 +821,9 @@ const pct = (a, b) => (a != null && b != null && b !== 0 ? ((a - b) / b) * 100 :
 function countFiveMinuteGaps(rows, now) {
   const cutoff = now - 2 * 60 * 60 * 1000;
   const recent = (rows || []).filter((r) => r.t >= cutoff && r.t <= now + 60 * 1000).sort((a, b) => a.t - b.t);
+  if (!recent.length) return 24;
   let gaps = 0;
+  if (recent[0].t - cutoff > 10 * 60 * 1000) gaps += Math.max(1, Math.floor((recent[0].t - cutoff) / (5 * 60 * 1000)) - 1);
   for (let i = 1; i < recent.length; i++) {
     const steps = Math.round((recent[i].t - recent[i - 1].t) / (5 * 60 * 1000));
     if (steps > 1 && Math.abs((recent[i].t - recent[i - 1].t) - steps * 5 * 60 * 1000) <= 60 * 1000) gaps += steps - 1;
