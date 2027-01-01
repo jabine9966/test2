@@ -1246,7 +1246,9 @@
     syncClock(snap.ts);
     const src = snap.sources || {};
     if (src.ticker && src.ticker.fails >= 4) setConn('offline', '行情中断 · 接口重试中');
-    else if (snap.coverage && snap.coverage.tradesComplete === false) {
+    else if ((src.trades && src.trades.fails >= 2) || (src.longShort && src.longShort.fails >= 2) || (src.openInterest && src.openInterest.fails >= 2)) {
+      setConn('connecting', '衍生数据更新中断 · 自动重试中');
+    } else if (snap.coverage && snap.coverage.tradesComplete === false) {
       setConn('connecting', snap.coverage.tradesUpdatedAt ? '成交数据完整性待确认' : '正在恢复成交数据');
     } else if (snap.coverage && snap.coverage.persistenceAvailable === false) {
       setConn('live', '实时连接 · 本机断点存储不可用');
