@@ -423,7 +423,13 @@ const I = RadarIndicators;
 const SYMBOL = 'SOLUSDT';
 const BIG_USD = 50000;
 const WIN_2H = 2 * 60 * 60 * 1000;
-const MAX_TRADE_RECORDS = 200000; // 硬上限：与启动补齐最多 200 页的容量一致，避免过早截断 2 小时统计
+const MAX_TRADE_RECORDS = 200000;
+const DERIV_DB_NAME = 'solradar-derivatives-v1';
+const DERIV_DB_VERSION = 1;
+const DERIV_DB_STATE = 'state';
+const DERIV_DB_TRADES = 'trades';
+const SAMPLE_LIMIT = 500;
+const AGGTRADE_MAX_AGE = 48 * 60 * 60 * 1000;
 const WIN_15M = 15 * 60 * 1000;
 const BIG_BUCKET_MS = 5 * 60 * 1000;
 const BIG_BUCKETS = 24;
@@ -446,7 +452,104 @@ const store = {
   oi: null,
   slowVersion: 0,   // 慢速数据（K 线、多空、持仓量）每次更新 +1，推送端据此决定是否整包下发
   sources: {},
+  coverage: { tradesComplete: false, tradesUpdatedAt: 0, restored: false },
 };
+
+/* ---------- 衍生数据本地持久化 ---------- */
+let derivDbPromise = null;
+let restorePromise = null;
+let restored = false;
+
+function openDerivDb() {
+  if (!('indexedDB' in globalThis)) return Promise.reject(new Error('IndexedDB unavailable'));
+  if (derivDbPromise) return derivDbPromise;
+  derivDbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DERIV_DB_NAME, DERIV_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DERIV_DB_STATE)) db.createObjectStore(DERIV_DB_STATE, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(DERIV_DB_TRADES)) {
+        const st = db.createObjectStore(DERIV_DB_TRADES, { keyPath: 'id' });
+        st.createIndex('t', 't', { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    req.onblocked = () => reject(new Error('IndexedDB upgrade blocked'));
+  });
+  return derivDbPromise;
+}
+
+function idbGet(key) {
+  return openDerivDb().then((db) => new Promise((resolve, reject) => {
+    const req = db.transaction(DERIV_DB_STATE, 'readonly').objectStore(DERIV_DB_STATE).get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  }));
+}
+
+function idbPutState(key, value) {
+  return openDerivDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(DERIV_DB_STATE, 'readwrite');
+    tx.objectStore(DERIV_DB_STATE).put({ key, value, savedAt: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  }));
+}
+
+function persistTradeBatch(rows, checkpoint, replaceAll) {
+  return openDerivDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction([DERIV_DB_STATE, DERIV_DB_TRADES], 'readwrite');
+    const state = tx.objectStore(DERIV_DB_STATE);
+    const trades = tx.objectStore(DERIV_DB_TRADES);
+    if (replaceAll) trades.clear();
+    for (const row of rows) trades.put(row);
+    state.put({ key: 'aggMeta', value: checkpoint, savedAt: Date.now() });
+    const cutoff = Date.now() - WIN_2H;
+    const cursorReq = trades.index('t').openCursor(IDBKeyRange.upperBound(cutoff, true));
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (cursor) { cursor.delete(); cursor.continue(); }
+    };
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  }));
+}
+
+function loadRecentTrades(cutoff) {
+  return openDerivDb().then((db) => new Promise((resolve, reject) => {
+    const req = db.transaction(DERIV_DB_TRADES, 'readonly').objectStore(DERIV_DB_TRADES)
+      .index('t').getAll(IDBKeyRange.lowerBound(cutoff));
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  }));
+}
+
+async function restoreDerivatives() {
+  if (restored) return;
+  try {
+    const [meta, oi, ls] = await Promise.all([idbGet('aggMeta'), idbGet('oi'), idbGet('ls')]);
+    if (oi && oi.value) store.oi = oi.value;
+    if (ls && ls.value) store.ls = ls.value;
+    const checkpoint = meta && meta.value;
+    const now = Date.now();
+    if (checkpoint && checkpoint.lastAggId > 0 && checkpoint.savedAt > now - AGGTRADE_MAX_AGE) {
+      store.trades = await loadRecentTrades(now - WIN_2H);
+      store.trades.sort((a, b) => a.id - b.id);
+      store.lastAggId = checkpoint.lastAggId;
+      store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= now - WIN_2H + 2 * 60 * 1000;
+      store.coverage.tradesUpdatedAt = checkpoint.savedAt;
+    }
+  } catch (e) {
+    // 本地存储不可用时仍允许在线采集；状态会通过 sources 暴露。
+    store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+  }
+  restored = true;
+  store.coverage.restored = true;
+  if (!store.lastAggId) await seedTrades();
+}
 
 /* ---------- 工具 ---------- */
 function mark(name, ok, err) {
@@ -506,6 +609,11 @@ async function seedTrades() {
   store.trades = [...byId.values()].sort((a, b) => a.id - b.id);
   if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
   store.lastAggId = store.trades.length ? store.trades[store.trades.length - 1].id : 0;
+  store.coverage.tradesUpdatedAt = Date.now();
+  store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= Date.now() - WIN_2H + 2 * 60 * 1000;
+  await persistTradeBatch(store.trades, { lastAggId: store.lastAggId, savedAt: Date.now() }, true).catch((e) => {
+    store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+  });
 }
 
 // 增量：从上次记住的编号往后取新成交
@@ -529,6 +637,11 @@ async function pollTrades() {
   while (i < store.trades.length && store.trades[i].t < cutoff) i++;
   if (i) store.trades.splice(0, i);
   if (store.trades.length > MAX_TRADE_RECORDS) store.trades.splice(0, store.trades.length - MAX_TRADE_RECORDS);
+  store.coverage.tradesUpdatedAt = Date.now();
+  store.coverage.tradesComplete = store.trades.length > 0 && store.trades[0].t <= cutoff + 2 * 60 * 1000;
+  await persistTradeBatch(added, { lastAggId: store.lastAggId, savedAt: Date.now() }, false).catch((e) => {
+    store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+  });
 }
 
 function flowStats(now) {
@@ -643,7 +756,7 @@ function toTakerRows(rows) {
   return out.sort((a, b) => a.t - b.t);
 }
 
-function mergeTailRows(previous, incoming, limit = 30) {
+function mergeTailRows(previous, incoming, limit = SAMPLE_LIMIT) {
   const byTime = new Map();
   for (const row of (previous || [])) byTime.set(row.t, row);
   for (const row of (incoming || [])) byTime.set(row.t, row);
@@ -668,13 +781,13 @@ function nearest(rows, target) {
     const d = Math.abs(r.t - target);
     if (d < bestD) { best = r; bestD = d; }
   }
-  return best && bestD <= 15 * 60 * 1000 ? best : null;
+  return best && bestD <= 5 * 60 * 1000 + 1000 ? best : null;
 }
 
 const pct = (a, b) => (a != null && b != null && b !== 0 ? ((a - b) / b) * 100 : null);
 
 async function pollLongShort() {
-  const q = `symbol=${SYMBOL}&period=5m&limit=30`;
+  const q = `symbol=${SYMBOL}&period=5m&limit=${SAMPLE_LIMIT}`;
   const base = '/bapi/futures/v1/public/future/data';
   const [ma, tp, ta, tk] = await Promise.all([
     getJson(`${base}/globalLongShortAccountRatio?${q}`),
@@ -705,6 +818,9 @@ async function pollLongShort() {
       takerShare: taker.length ? taker[taker.length - 1].share : null,
     },
   };
+  await idbPutState('ls', store.ls).catch((e) => {
+    store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+  });
 }
 
 function oiSignalFor(pChg, oChg) {
@@ -734,11 +850,11 @@ function recalcOiSignal() {
 }
 
 async function pollOpenInterest() {
-  const rows = toOiRows(await getJson(`/bapi/futures/v1/public/future/data/openInterestHist?symbol=${SYMBOL}&period=5m&limit=30`));
+  const rows = toOiRows(await getJson(`/bapi/futures/v1/public/future/data/openInterestHist?symbol=${SYMBOL}&period=5m&limit=${SAMPLE_LIMIT}`));
   if (!rows.length) throw new Error('bad open interest payload');
   const last = rows[rows.length - 1];
   const prev1h = nearest(rows, last.t - 60 * 60 * 1000);
-  const prev2h = rows[0];
+  const prev2h = nearest(rows, last.t - 2 * 60 * 60 * 1000);
   // 价格：15m K 线收盘价，与 1 小时前比较；持仓量：5m 数据，与 1 小时前比较
   const px = store.spark;
   const priceNow = px.length ? px[px.length - 1].c : null;
@@ -754,11 +870,14 @@ async function pollOpenInterest() {
     latest: {
       usd: last.usd, coins: last.coins,
       chg1h: oChg,
-      chg2h: pct(last.usd, prev2h.usd),
+      chg2h: prev2h ? pct(last.usd, prev2h.usd) : null,
       priceChg1h: pChg,
       signal,
     },
   };
+  await idbPutState('oi', store.oi).catch((e) => {
+    store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+  });
 }
 
 /* ---------- K 线与技术指标 ---------- */
@@ -839,6 +958,7 @@ function fastSnapshot() {
     tradeCount2h: trades.tradeCount2h,
     sources: store.sources,
     binanceWeight1m: lastWeight.value,
+    coverage: store.coverage,
   };
 }
 
@@ -886,8 +1006,15 @@ function start(onPush) {
   listener = onPush;
   active = true;
   lastSlowVersion = -1;      // 新订阅者先拿到完整数据
-  jobs.forEach((j) => j.start());
-  emit();
+  if (!restorePromise) restorePromise = restoreDerivatives();
+  restorePromise.then(() => {
+    if (!active) return;
+    jobs.forEach((j) => j.start());
+    emit();
+  }).catch((e) => {
+    store.sources.restore = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
+    if (active) jobs.forEach((j) => j.start());
+  });
   pushTimer = setInterval(emit, 5000);
 }
 
