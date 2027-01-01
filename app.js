@@ -1424,11 +1424,12 @@
     { id: 'signals', label: '信号记录', keys: [SIGNAL_STORE_KEY] },
     { id: 'snapshot', label: 'TraderSpy 巨鲸快照', keys: [WHALE_SNAP_KEY] },
     { id: 'hyperliquid', label: 'Hyperliquid 账户、持仓快照与成交', keys: [HL_ACCOUNT_STORE, HL_SNAPSHOT_STORE, HL_FILLS_STORE] },
+    { id: 'derivatives', label: 'Binance 衍生数据断点与历史缓存', idb: true },
     { id: 'whalePrefs', label: '巨鲸偏好与额度', keys: [WHALE_PREFS_KEY, WHALE_QUOTA_STORE] },
     { id: 'settings', label: '应用偏好', keys: [SETTINGS_KEY] },
     { id: 'offline', label: '离线应用文件', cache: true },
   ];
-  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'offline'];   // “清理缓存与记录”包含的条目
+  const CACHE_CLEAN_IDS = ['signals', 'snapshot', 'hyperliquid', 'derivatives', 'offline'];   // “清理缓存与记录”包含的条目
 
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
@@ -1482,6 +1483,7 @@
   async function clearDataItems(items) {
     for (const it of items) {
       if (it.cache) await clearOfflineCaches();
+      else if (it.idb) await RadarEngine.clearPersistentData();
       else removeKeys(it.keys);
     }
   }
@@ -1526,7 +1528,7 @@
     finishClean('已清除「' + item.label + '」，正在刷新…');
   }
   async function cleanCache() {
-    if (!confirm('清理信号记录、巨鲸快照、多交易所历史数据和离线文件？会保留 TraderSpy 密钥和应用偏好。此操作不可撤销。')) return;
+    if (!confirm('清理信号记录、巨鲸快照、Binance 衍生数据缓存、多交易所历史数据和离线文件？会保留 TraderSpy 密钥和应用偏好。此操作不可撤销。')) return;
     await clearDataItems(DATA_ITEMS.filter((i) => CACHE_CLEAN_IDS.includes(i.id)));
     finishClean('已清理缓存与记录，正在刷新…');
   }
