@@ -457,6 +457,7 @@ const store = {
 
 /* ---------- 衍生数据本地持久化 ---------- */
 let derivDbPromise = null;
+let derivDbHandle = null;
 let restorePromise = null;
 let restored = false;
 
@@ -473,7 +474,7 @@ function openDerivDb() {
         st.createIndex('t', 't', { unique: false });
       }
     };
-    req.onsuccess = () => { store.coverage.persistenceAvailable = true; resolve(req.result); };
+    req.onsuccess = () => { derivDbHandle = req.result; derivDbHandle.onversionchange = () => derivDbHandle.close(); store.coverage.persistenceAvailable = true; resolve(req.result); };
     req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
     req.onblocked = () => reject(new Error('IndexedDB upgrade blocked'));
   });
@@ -551,6 +552,23 @@ async function restoreDerivatives() {
   restored = true;
   store.coverage.restored = true;
   if (!store.lastAggId) await seedTrades();
+}
+
+async function clearPersistentData() {
+  active = false;
+  listener = null;
+  jobs.forEach((j) => j.stop());
+  if (pushTimer) clearInterval(pushTimer);
+  pushTimer = null;
+  if (derivDbHandle) { derivDbHandle.close(); derivDbHandle = null; }
+  derivDbPromise = null;
+  if (!('indexedDB' in globalThis)) return true;
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(DERIV_DB_NAME);
+    req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error || new Error('IndexedDB delete failed'));
+    req.onblocked = () => reject(new Error('IndexedDB deletion blocked by another open page'));
+  });
 }
 
 /* ---------- 工具 ---------- */
@@ -1039,5 +1057,5 @@ function stop() {
 }
 
 
-  return { start: start, stop: stop, snapshot: snapshot, fastSnapshot: fastSnapshot, slowSnapshot: slowSnapshot, store: store };
+  return { start: start, stop: stop, snapshot: snapshot, fastSnapshot: fastSnapshot, slowSnapshot: slowSnapshot, clearPersistentData: clearPersistentData, store: store };
 })();
