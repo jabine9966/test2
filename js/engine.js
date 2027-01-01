@@ -475,8 +475,8 @@ function openDerivDb() {
       }
     };
     req.onsuccess = () => { derivDbHandle = req.result; derivDbHandle.onversionchange = () => derivDbHandle.close(); store.coverage.persistenceAvailable = true; resolve(req.result); };
-    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
-    req.onblocked = () => reject(new Error('IndexedDB upgrade blocked'));
+    req.onerror = () => { derivDbPromise = null; reject(req.error || new Error('IndexedDB open failed')); };
+    req.onblocked = () => { derivDbPromise = null; reject(new Error('IndexedDB upgrade blocked')); };
   });
   return derivDbPromise;
 }
@@ -493,7 +493,7 @@ function idbPutState(key, value) {
   return openDerivDb().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(DERIV_DB_STATE, 'readwrite');
     tx.objectStore(DERIV_DB_STATE).put({ key, value, savedAt: Date.now() });
-    tx.oncomplete = () => resolve(true);
+    tx.oncomplete = () => { store.coverage.persistenceAvailable = true; resolve(true); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
   }));
@@ -513,7 +513,7 @@ function persistTradeBatch(rows, checkpoint, replaceAll) {
       const cursor = cursorReq.result;
       if (cursor) { cursor.delete(); cursor.continue(); }
     };
-    tx.oncomplete = () => resolve(true);
+    tx.oncomplete = () => { store.coverage.persistenceAvailable = true; resolve(true); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
   }));
