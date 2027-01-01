@@ -452,7 +452,7 @@ const store = {
   oi: null,
   slowVersion: 0,   // 慢速数据（K 线、多空、持仓量）每次更新 +1，推送端据此决定是否整包下发
   sources: {},
-  coverage: { tradesComplete: false, tradesUpdatedAt: 0, restored: false },
+  coverage: { tradesComplete: false, tradesUpdatedAt: 0, restored: false, persistenceAvailable: false },
 };
 
 /* ---------- 衍生数据本地持久化 ---------- */
@@ -473,7 +473,7 @@ function openDerivDb() {
         st.createIndex('t', 't', { unique: false });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => { store.coverage.persistenceAvailable = true; resolve(req.result); };
     req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
     req.onblocked = () => reject(new Error('IndexedDB upgrade blocked'));
   });
@@ -545,6 +545,7 @@ async function restoreDerivatives() {
     }
   } catch (e) {
     // 本地存储不可用时仍允许在线采集；状态会通过 sources 暴露。
+    store.coverage.persistenceAvailable = false;
     store.sources.persistence = { ok: false, at: Date.now(), err: String(e.message || e), fails: 1 };
   }
   restored = true;
