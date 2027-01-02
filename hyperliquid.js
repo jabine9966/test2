@@ -12,7 +12,7 @@
   const MAX_TRACKED = 30;
   const SNAPSHOT_LIMIT = 1200;
   const SNAPSHOT_RETENTION = 48 * 60 * 60 * 1000;
-  const FILL_RETENTION = 8 * 60 * 60 * 1000;
+  const FILL_RETENTION = 2 * 60 * 60 * 1000; // 仅保留最近 2 小时，供下方实时交易统计图使用
   const LEADERBOARD_REFRESH = 12 * 60 * 60 * 1000;
   const DISCOVERY_DELAY = 300; // about 200 account checks/minute
   const POSITION_INTERVAL = 30 * 1000;
