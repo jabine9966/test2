@@ -252,14 +252,6 @@
     const fills = Object.values(fillCache).flatMap(x => x.rows || [])
       .filter(x => addressesInTop.has(x.address))
       .sort((a,b) => b.time - a.time).slice(0,100);
-    $('hlFillCount').textContent = fills.length + ' 笔（最多显示 100 笔）';
-    $('hlFills').innerHTML = fills.length ? fills.map(f =>
-      '<tr><td>' + clock(f.time) + '</td><td class="mono">' +
-      esc(f.address.slice(0,8) + '…' + f.address.slice(-5)) + '</td><td>' + esc(f.dir) +
-      '</td><td class="mono">' + f.sz + '</td><td class="mono">' + f.px +
-      '</td><td class="mono">' + money(f.sz*f.px) + '</td><td class="mono">' + signed(f.closedPnl) +
-      '</td></tr>'
-    ).join('') : '<tr><td class="empty-cell" colspan="7">当前前 30 名账户最近 8 小时暂无已采集的 SOL 成交记录。</td></tr>';
     renderTradeChart(fills.filter(f => f.time >= Date.now()-2*60*60*1000),Date.now());
     updateProgress();
   }
