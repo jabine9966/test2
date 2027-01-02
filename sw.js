@@ -3,7 +3,7 @@
  * 行情数据由页面直接请求 Binance，属于跨域请求，这里不拦截、不缓存，保证数据始终是实时的。
  * 发布新版本时修改 CACHE 名称，旧缓存会在激活时自动清理。
  */
-const CACHE = 'radar-pwa-20270102a';
+const CACHE = 'radar-pwa-20270102b';
 const SHELL = [
   './',
   './index.html',
